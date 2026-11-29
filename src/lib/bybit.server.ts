@@ -24,10 +24,13 @@ import {
 import { currentBybitCycle, currentBybitRows } from "./monthly-cycle.server";
 import { isPastLastPage } from "./pagination";
 import { cardConfirmed, archivedCardReadable, legacyCardReadable, CARD_READ_FILTER } from "./bybit-confirmation";
+import { withBybitLease, type LeaseGuard } from "./bybit-sync-lease.server";
+import { BybitRateGuard } from "./bybit-rate-limit";
 
 
 const BASE = "https://api.bybit.com";
 const RECV = "5000";
+const providerRate = new BybitRateGuard();
 
 type Creds = { key: string; secret: string };
 
@@ -43,9 +46,12 @@ export type BybitAccount = {
   frozenUntil: string | null;
 };
 
+let adminPromise: Promise<any> | undefined;
 async function admin() {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  return supabaseAdmin as any;
+  // Resolve once, including concurrent callers; reuse the generated lazy client.
+  adminPromise ??= import("@/integrations/supabase/client.server").then((mod) => mod.supabaseAdmin)
+    .catch((error) => { adminPromise = undefined; throw error; });
+  return adminPromise;
 }
 
 /* ---------- overload protection ----------
@@ -62,7 +68,8 @@ async function heavyOnce<T>(key: string, cooldownMs: number, run: () => Promise<
   const running = heavyInflight.get(key);
   if (running) return running as Promise<T>;
   const last = heavyLast.get(key);
-  if (last && Date.now() - last.at < cooldownMs) return last.value as T;
+  const age = last ? Date.now() - last.at : -1;
+  if (cooldownMs > 0 && last && age >= 0 && age < cooldownMs) return last.value as T;
   const p = run()
     .then((value) => {
       heavyLast.set(key, { at: Date.now(), value });
@@ -88,12 +95,13 @@ export async function listAccounts(): Promise<BybitAccount[]> {
     .order("sort_order", { ascending: true })
     .order("created_at", { ascending: true });
   if (listError && (String(listError.code) === "42703" || /provider/i.test(String(listError.message ?? "")))) {
-    ({ data } = await db
+    ({ data, error: listError } = await db
       .from("bybit_accounts")
       .select(cols)
       .order("sort_order", { ascending: true })
       .order("created_at", { ascending: true }));
   }
+  if (listError) throw new Error("bybit_accounts_read_failed");
   // `frozen` is read separately so the list still works before the column exists.
   const frozenIds = new Map<string, string | null>();
   try {
@@ -148,13 +156,15 @@ export async function reorderAccounts(ids: string[]) {
 }
 
 
-async function accountCreds(accountId: string): Promise<Creds | null> {
+async function accountCreds(accountId: string, strict = false): Promise<Creds | null> {
   try {
     const db = await admin();
-    const { data } = await db.rpc("bybit_account_get_keys", { p_account_id: accountId });
+    const { data, error } = await db.rpc("bybit_account_get_keys", { p_account_id: accountId });
+    if (error && strict) throw new Error("bybit_account_keys_read_failed");
     const row = Array.isArray(data) ? data[0] : data;
     if (row?.api_key && row?.api_secret) return { key: row.api_key, secret: row.api_secret };
-  } catch {
+  } catch (error) {
+    if (strict) throw error;
     /* ignore */
   }
   return null;
@@ -345,6 +355,7 @@ async function call(method: "GET" | "POST", path: string, params: Record<string,
   // made whole accounts render as "failed"; retry transient failures instead.
   let lastErr: unknown;
   for (let attempt = 0; attempt < 3; attempt++) {
+    providerRate.checkIp();
     const ts = Date.now().toString();
     const sign = createHmac("sha256", secret).update(ts + key + RECV + payload).digest("hex");
     try {
@@ -363,12 +374,13 @@ async function call(method: "GET" | "POST", path: string, params: Record<string,
       });
 
       const text = await res.text();
+      providerRate.ipResponse(res.status, text);
       if (res.status === 429 || res.status >= 500) {
         lastErr = new Error(`Bybit HTTP ${res.status}`);
         await sleep(700 * (attempt + 1));
         continue;
       }
-      if (!res.ok) throw new Error(`Bybit HTTP ${res.status}: ${text.slice(0, 400)}`);
+      if (!res.ok) throw new Error(`Bybit HTTP ${res.status}`);
       const json = JSON.parse(text) as {
         retCode?: number;
         retMsg?: string;
@@ -456,9 +468,7 @@ export function mergeCardTypeResults(
   results.forEach((res, typeIndex) => {
     if (res.status !== "fulfilled") {
       lastError = res.reason;
-      warn(
-        `bybit card type ${types[typeIndex] ?? typeIndex} ${isUnsupportedCardTypeError(res.reason) ? "unsupported" : "failed"}: ${String((res.reason as Error)?.message ?? res.reason)}`,
-      );
+      warn(`bybit card type ${types[typeIndex] ?? typeIndex} ${isUnsupportedCardTypeError(res.reason) ? "unsupported" : "failed"}`);
       return;
     }
     ok++;
@@ -516,20 +526,22 @@ function canonicalIdOfRaw(t: any) {
 
 
 /** Bybit Card expects POST filters and pagination in the signed JSON body. */
-async function callCardPage(params: Record<string, unknown>, creds: Creds) {
+async function callCardPage(params: Record<string, unknown>, creds: Creds, attempts = 4, timeoutMs = 12_000) {
+  providerRate.checkCard(creds.key);
   const clean = Object.fromEntries(
     Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== ""),
   );
   const body = JSON.stringify(clean);
   let lastErr = "";
-  for (let attempt = 0; attempt < 4; attempt++) {
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    providerRate.checkIp();
     const ts = Date.now().toString();
     const sign = createHmac("sha256", creds.secret)
       .update(ts + creds.key + RECV + body)
       .digest("hex");
     const res = await fetch(`${BASE}${CARD_PATH}`, {
       method: "POST",
-      signal: AbortSignal.timeout(12_000),
+      signal: AbortSignal.timeout(timeoutMs),
       headers: {
         "X-BAPI-API-KEY": creds.key,
         "X-BAPI-TIMESTAMP": ts,
@@ -541,12 +553,18 @@ async function callCardPage(params: Record<string, unknown>, creds: Creds) {
       body,
     });
     const text = await res.text();
-    if (!res.ok) throw new Error(`Bybit HTTP ${res.status}: ${text.slice(0, 400)}`);
+    providerRate.ipResponse(res.status, text);
+    if (res.status === 429) providerRate.cardLimited(creds.key, res.headers.get("X-Bapi-Limit-Reset-Timestamp"));
+    if (!res.ok) throw new Error(`Bybit HTTP ${res.status}`);
     const json = JSON.parse(text) as { retCode?: number; retMsg?: string; result?: any };
     if (json.retCode === 0) return { ...(json.result ?? {}), data: (json.result?.data ?? []).map((row: any) => ({ ...row, __observedAt: new Date(Number(ts)).toISOString() })) };
     // 10006 = rate limited: back off and retry
     if (json.retCode === 10006) {
       lastErr = json.retMsg ?? "rate limited";
+      if (attempt + 1 >= attempts) {
+        providerRate.cardLimited(creds.key, res.headers.get("X-Bapi-Limit-Reset-Timestamp"));
+        break;
+      }
       await sleep(1200 * (attempt + 1));
       continue;
     }
@@ -721,7 +739,7 @@ export function spendWindows(nowMs: number) {
  * USD-denominated amount. That engine — not this loop — decides what counts, so
  * every account and every caller produces the same total.
  */
-const SPEND_CACHE_MS = 30_000;
+const SPEND_CACHE_MS = 3_000;
 const spendCache = new Map<string, { at: number; value: Promise<Awaited<ReturnType<typeof computeSpendUncached>>> }>();
 
 /**
@@ -856,14 +874,16 @@ async function spotPrices(): Promise<Record<string, number>> {
 }
 
 export async function fetchOverview(accountId?: string) {
-  const creds = await getCreds(accountId);
   // Keep the overview lightweight: card history is served from the database
   // in its own tab and must never hold up the account summary.
-  const [unified, funding, prices] = await Promise.allSettled([
+  const [unified, funding, prices] = await heavyOnce(`overview-assets:${accountId ?? "default"}`, 60_000, async () => {
+    const creds = await getCreds(accountId);
+    return Promise.allSettled([
     call("GET", "/v5/account/wallet-balance", { accountType: "UNIFIED" }, creds),
     call("GET", "/v5/asset/transfer/query-account-coins-balance", { accountType: "FUND" }, creds),
     spotPrices(),
-  ]);
+    ]);
+  });
 
   const coins: Array<{ coin: string; balance: number; usd: number }> = [];
   const priceMap: Record<string, number> = prices.status === "fulfilled" ? prices.value : {};
@@ -1107,12 +1127,12 @@ const detailText = (v: unknown) => v == null ? null : String(v);
  * archived: anything older than the cycle start (00:00 UTC of the last day of
  * the month) belongs to a closed cycle and is never stored again.
  */
-async function persistCardTxns(rows: CardTxn[], accountId?: string, assign = true): Promise<string[]> {
+async function persistCardTxns(rows: CardTxn[], accountId?: string, assign = true, guard: LeaseGuard = () => undefined): Promise<string[]> {
   if (!rows.length) return [];
   try {
     const { currentCycleStart } = await import("./monthly-cycle.server");
     const cycleStart = currentCycleStart();
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const supabaseAdmin = await admin();
     let payload: any[] = rows
       .filter((r) => Number(r.time ?? 0) >= cycleStart)
       .map((r) => ({
@@ -1132,20 +1152,22 @@ async function persistCardTxns(rows: CardTxn[], accountId?: string, assign = tru
     // The database owns first_seen, ordering, confirmation and reconciliation.
     // No legacy upsert fallback: missing migration must fail closed.
     const observed = payload.map((r) => ({ ...r, observed_at: r.detail?.observedAt }));
+    guard();
     const { error } = await (supabaseAdmin as any).rpc("bybit_ingest_confirmed", {
       p_account: accountId ?? null, p_rows: observed,
     });
     if (error) throw new Error(`confirmation ingest failed: ${error.message}`);
+    guard();
     if (accountId) {
       await mirrorStoredCardRows(supabaseAdmin, accountId, payload.map((r) => r.txn_id),
-        (ledger) => upsertLedger(ledger, assign));
+        (ledger) => upsertLedger(ledger, assign, guard));
       // Ingest reconciles dirty IDs and older affected candidates atomically.
       // The ledger trigger projects newly mirrored rows; no second account scan.
     }
     spendCache.clear();
     return [];
   } catch (e) {
-    console.error("bybit_card_txns persist failed:", (e as any)?.message ?? e);
+    console.error("bybit_card_txns persist failed");
     throw e;
   }
 
@@ -1242,7 +1264,7 @@ export async function fetchCardTxnsPage(opts: {
   /** Employees never see reversed («معكوسة») attempts. */
   hideReversed?: boolean;
 }): Promise<CardTxnPage> {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const supabaseAdmin = await admin();
   const status = opts.status ?? "all";
   const pageSize = Math.min(Math.max(opts.pageSize ?? 150, 10), 500);
   const page = Math.max(opts.page ?? 1, 1);
@@ -1350,31 +1372,17 @@ export async function fetchCardTxnsLive(opts: {
   const pageSize = Math.min(Math.max(opts.pageSize ?? 150, 10), 500);
   const page = Math.max(opts.page ?? 1, 1);
 
-  // One shared live read per account per 20s. Repeated polls (or several open
-  // admin screens) reuse it instead of each starting its own page walk.
-  await heavyOnce(`live:${opts.accountId ?? "default"}`, 20_000, async () => {
-    const { periodStart, periodEnd } = currentCycleForRead();
-    const raw = await callCard(2_000, opts.accountId, undefined, periodStart);
-    await persistCardTxns(raw.map(mapCardTxn).filter((r) => r.time >= periodStart && r.time < periodEnd), opts.accountId);
-  });
+  // Compatibility entry point: all ingestion shares the scheduler's DB lease.
+  await syncAllRecent();
   // Never return the uncensored provider response, including archive/API failure.
   return fetchCardTxnsPage({ ...opts, status, pageSize, page });
 }
 
 /** Sync recent records and one resumable historical chunk outside the visible read. */
 export async function syncCardTxns(accountId?: string): Promise<{ added: number; backfillDone: boolean }> {
-  return heavyOnce(`sync:${accountId ?? "default"}`, 10_000, async () => {
-    const creds = await getCreds(accountId);
-    // An explicit sync must ask the provider again; cached authorisation rows can
-    // still say pending after the account history has already settled them.
-    cardCache.delete(accountId ?? "default");
-    const { currentCycleStart } = await import("./monthly-cycle.server");
-    const liveRows = await callCard(2_000, accountId, creds, currentCycleStart());
-    const rows = liveRows.map(mapCardTxn);
-    await persistCardTxns(rows, accountId);
-    const backfill = await backfillChunk(accountId, creds);
-    return { added: rows.length + backfill.rows.length, backfillDone: backfill.done };
-  });
+  const recent = await syncAllRecent(accountId);
+  runDeepSyncIfDue();
+  return { added: recent.saved, backfillDone: false };
 }
 
 /** Runs the same sync for every linked Bybit account. */
@@ -2039,7 +2047,7 @@ async function changedLedgerRows(db: any, rows: LedgerInsert[]): Promise<LedgerI
   return out;
 }
 
-async function upsertLedger(rows: LedgerInsert[], assign = true) {
+async function upsertLedger(rows: LedgerInsert[], assign = true, guard: LeaseGuard = () => undefined) {
   // Central + internal transactions follow the same monthly cycle as spend:
   // only movements inside the current cycle are mirrored/kept.
   const { currentCycleStart } = await import("./monthly-cycle.server");
@@ -2054,6 +2062,7 @@ async function upsertLedger(rows: LedgerInsert[], assign = true) {
   // نكتب الجديد والمتغيّر فقط: لا إعادة كتابة لكل السجل في كل دورة.
   const pending = await changedLedgerRows(db, clean);
   for (let i = 0; i < pending.length; i += 500) {
+    guard();
     const { error } = await db
       .from("bybit_ledger")
       .upsert(pending.slice(i, i + 500), { onConflict: "account_id,kind,ref_id" });
@@ -2067,14 +2076,12 @@ async function upsertLedger(rows: LedgerInsert[], assign = true) {
   // linkReversalsBeforeSave and reach the ledger through cardLedgerRow.
 
   // Work-sheet layer: link the freshly mirrored movements to the open shift.
-  // Never modifies ledger rows; failures here must not break the sync.
+  // Retry assignment failures on the next recent cycle, even when ledger rows are unchanged.
   if (!assign) return saved;
-  try {
-    const work = await import("./work-assign.server");
-    await work.autoAssignLedger(db);
-  } catch (e) {
-    console.error("work auto-assign skipped:", (e as Error)?.message);
-  }
+  guard();
+  const work = await import("./work-assign.server");
+  // Only touched account-scoped provider records, not a 5000-row shift scan per account.
+  await work.autoAssignLedger(db, clean, guard);
   return saved;
 }
 
@@ -2295,7 +2302,8 @@ export async function syncAllLedger(): Promise<{ saved: number; accounts: number
  */
 async function fetchRecentCardRows(creds: Creds): Promise<any[]> {
   const results = await Promise.allSettled(
-    CARD_QUERY_TYPES.map((type) => callCardPage({ limit: 100, page: 1, type }, creds)),
+    // Retry belongs to the next fast cycle; no 4-attempt delay inside the card pass.
+    CARD_QUERY_TYPES.map((type) => callCardPage({ limit: 100, page: 1, type }, creds, 1, 5_000)),
   );
   return mergeCardTypeResults(results);
 }
@@ -2314,14 +2322,16 @@ export async function syncAccountRecent(
   return mapped.length;
 }
 
-async function mapLimit<T>(items: T[], limit: number, fn: (item: T) => Promise<void>) {
+async function mapLimit<T>(items: T[], limit: number, fn: (item: T) => Promise<void>, onError?: (error: unknown) => void) {
   let next = 0;
   const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
     while (next < items.length) {
       const item = items[next++];
+      if (item === undefined) continue;
       try {
         await fn(item);
-      } catch {
+      } catch (error) {
+        onError?.(error);
         /* حساب واحد يفشل لا يوقف الباقي */
       }
     }
@@ -2331,45 +2341,51 @@ async function mapLimit<T>(items: T[], limit: number, fn: (item: T) => Promise<v
 
 /** Transfers have their own in-flight key: a slow transfer never locks card polling. */
 function runRecentAssetSync(accounts: BybitAccount[]): void {
-  void heavyOnce("recent:assets", 15_000, async () => {
-    await mapLimit(accounts, 2, async (account) => {
+  void heavyOnce("recent:assets", 60_000, async () => withBybitLease(await admin(), "assets", async (guard) => {
+    let failed = false;
+    await mapLimit(accounts, 1, async (account) => {
+      guard();
       if (!(await bybitConfigured(account.id))) return;
-      await upsertLedger(await assetLedgerRows(account.id));
-    });
-  }).catch((e) => console.error("recent asset sync failed:", (e as Error)?.message));
+      await upsertLedger(await assetLedgerRows(account.id), true, guard);
+    }, () => { failed = true; });
+    if (failed) throw new Error("asset_sync_failed");
+  })).catch(() => console.warn("recent asset sync failed"));
 }
 
 /** Fast card sync; each account links its shift as soon as its own rows land. */
-export async function syncAllRecent(): Promise<{ saved: number; accounts: number }> {
-  // Screens and the server loop all ask for this; one pass per 5 s per server
-  // is as fresh as the 5 s loop and stops open screens from multiplying load.
-  return heavyOnce("recent:all", 5_000, async () => {
-    const accounts = await listAccounts();
-    let saved = 0;
-    await mapLimit(accounts, 1, async (a) => {
-      if (!(await bybitConfigured(a.id))) return;
-      saved += await syncAccountRecent(a.id);
+export async function syncAllRecent(accountId?: string): Promise<{ saved: number; accounts: number; skipped?: boolean; reason?: string }> {
+  return heavyOnce(`recent:${accountId ?? "all"}`, 0, async () => {
+    const lease = await withBybitLease(await admin(), "ledger", async (guard) => {
+      const accounts = (await listAccounts()).filter((a) => !accountId || a.id === accountId);
+      let saved = 0;
+      let failed = false;
+      // Two accounts, not all accounts at once; each owns at most five card requests.
+      await mapLimit(accounts, 2, async (a) => {
+        guard();
+        const creds = await accountCreds(a.id, true);
+        if (!creds) return;
+        saved += await syncAccountRecent(a.id, {
+          read: async () => { guard(); return fetchRecentCardRows(creds); },
+          persist: (rows, accountId, assign) => persistCardTxns(rows, accountId, assign, guard),
+        });
+      }, () => { failed = true; });
+      if (failed) throw new Error("recent_account_sync_failed");
+      runRecentAssetSync(accounts);
+      return { saved, accounts: accounts.length };
     });
-    runRecentAssetSync(accounts);
-    return { saved, accounts: accounts.length };
+    return lease.skipped ? { saved: 0, accounts: 0, skipped: true, reason: lease.reason } : lease.value;
   });
 }
 
-const DEEP_EVERY_MS = 5 * 60_000;
+const DEEP_EVERY_MS = 15_000;
 let lastDeepAt = 0;
 
-/** Full month walk, in the background, at most every few minutes. Never awaited by screens. */
+/** One durable historical page in the background, never awaited by card polling or visible reads. */
 export function runDeepSyncIfDue(force = false): void {
   if (!force && Date.now() - lastDeepAt < DEEP_EVERY_MS) return;
   lastDeepAt = Date.now();
-  void heavyOnce("deep:all", 0, async () => {
-    try {
-      await syncAllCardTxns();
-    } catch {
-      /* keep going to the ledger */
-    }
-    await syncAllLedger();
-  }).catch((e) => console.error("deep bybit sync failed:", (e as Error)?.message));
+  void heavyOnce("deep:all", 0, async () => withBybitLease(await admin(), "card-followup", (guard) => resumeCardFollowup(guard)))
+    .catch(() => { lastDeepAt = 0; console.warn("deep bybit sync failed"); });
 }
 
 /**
@@ -2571,7 +2587,7 @@ export async function listReversalCases() {
 
 /** One history page per tick, durable cursor; full cycle is walked repeatedly.
  * No timeout sleeping for confirmation, no dependence on an open browser. */
-export async function resumeCardFollowup() {
+export async function resumeCardFollowup(guard: LeaseGuard = () => undefined) {
   const db = await admin();
   const accounts = await listAccounts();
   const { data: state, error } = await db.from("site_settings").select("value").eq("key", "bybit-confirm-followup-v1").maybeSingle();
@@ -2589,9 +2605,10 @@ export async function resumeCardFollowup() {
   if (!(await bybitConfigured(account.id))) { index++; type=0; page=1; }
   else {
     try {
-      const result = await callCardPage({ limit: 100, page, type: CARD_QUERY_TYPES[type] }, await getCreds(account.id));
+      guard();
+      const result = await callCardPage({ limit: 100, page, type: CARD_QUERY_TYPES[type] }, await getCreds(account.id), 1);
       const raw = result.data ?? [];
-      await persistCardTxns(currentBybitRows(raw.filter((r: any) => !isLateSettlementRecord(r)).map(mapCardTxn)), account.id);
+      await persistCardTxns(currentBybitRows(raw.filter((r: any) => !isLateSettlementRecord(r)).map(mapCardTxn)), account.id, true, guard);
       const exhausted = !raw.length || raw.some((r: any) => Number(r.txnCreate) < currentBybitCycle().periodStart) ||
         (Number(result.totalCount) > 0 && page*100 >= Number(result.totalCount));
       if (exhausted) { type++; page=1; } else page++;
@@ -2601,6 +2618,7 @@ export async function resumeCardFollowup() {
     }
     if (type >= CARD_QUERY_TYPES.length) { index++; type=0; }
   }
+  guard();
   const { error: saveError } = await db.from("site_settings").upsert({ key: "bybit-confirm-followup-v1", value: { cycle, accountId: accounts[index % accounts.length]?.id, type, page } }, { onConflict: "key" });
   if (saveError) throw new Error(saveError.message);
 }

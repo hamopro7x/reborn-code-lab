@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useState, useRef } from "react";
 import { useUiState } from "@/lib/ui-state";
+import { useLedgerAutoSync } from "@/lib/use-ledger-sync";
 import { usePersistentState } from "@/lib/persistent-state";
 import tonAsset from "@/assets/ton.png.asset.json";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
@@ -316,6 +317,7 @@ type BybitAccountRow = {
 };
 
 export function BybitTab({ isAdmin }: { isAdmin: boolean }) {
+  useLedgerAutoSync(true);
 
   const qc = useQueryClient();
   const listFn = useServerFn(listBybitAccounts);
@@ -1851,7 +1853,7 @@ function CardTableInner({
   const q = useQuery({
     queryKey: ["bybit-card", accountId, filter, page],
     queryFn: () => txnsFn({ data: { accountId, status: filter, page, pageSize: PAGE_SIZE } }),
-    staleTime: 30_000,
+    staleTime: 2_000,
   });
 
   const shown: any[] = (q.data as any)?.rows ?? [];

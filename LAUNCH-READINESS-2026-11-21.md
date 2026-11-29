@@ -3,6 +3,13 @@
 ## Status
 Code fixes implemented, not deployed. This is **not yet a certified production-ready release**: Fly production artifact execution, authenticated staff flows, provider observation and the items below remain release gates. No production SQL, data writes, secret rotation, Fly/DNS changes or Agent release occurred.
 
+## Bybit latency repair — 29 November 2026
+- Repaired server cadence (3–5s clamp, legacy environment protection, start-to-start scheduling, <=30s error backoff), shared renewable/fenced database lease with finally cleanup, bounded recent-card priority, independent persisted history/asset lanes, targeted account-scoped shift assignment and unified DB-only three-view refresh. Confirmation/financial/correction/cutoff rules remain unchanged.
+- Full suite **54 files / 386 tests passed**, 00:38:22 UTC, 7.73s; automatic build OK 00:38:12 UTC; Node/shell syntax and diff checks passed. Actual local unauthenticated hook fails closed with 503 (scheduler secret absent). Provider-to-three-views integration was tested with an isolated provider/Data API fixture, not a real production transaction. No manual TypeScript/production Docker build or authenticated Fly flow was run.
+- Read-only production evidence: scheduler unpaused; three transaction tables absent from Realtime publication. Shared active-only 5s DB refresh covers that without changing publication. Actual deployed interval/quota/timing was not measured.
+- **Still blocked for continuous no-visitor Fly operation:** idle-stop/min_machines_running=0; no Fly settings or jobs were changed. Durable confirmation still adds at least 30s before financial publication. No same-second promise, deployment, production write/migration, secret change or Agent release.
+- Exact file inventory, timing limitations and owner gates: [BYBIT-SYNC-2026-11-29.md](BYBIT-SYNC-2026-11-29.md). Earlier scheduler behavior notes below describe prior revisions; this section supersedes them only for Bybit.
+
 ## Existing-Supabase clarification — 21 November, 20:52 UTC
 ### Checklist recheck — 21 November, 20:53 UTC
 - Inspected both working source and `git show HEAD:selfhost/VPS-CHECKLIST.md` at `5410d859`: the obsolete executable export/import/storage/OAuth/DNS procedure was already absent in that commit. This does not establish which revision the owner viewed; no remote branch was fetched or changed.

@@ -124,26 +124,8 @@ export const getBybitCardTxns = createServerFn({ method: "POST" })
       pageSize: data.pageSize,
       hideReversed,
     });
-    // Monthly cycles empty the archive of each account at the cycle boundary.
-    // Until that account's own sync has written the new cycle, read it live from
-    // Bybit so a funded account never renders as "no transactions".
-    if (!archived.total && data.page === 1) {
-      try {
-        // One live request is enough: it returns the rows immediately and also
-        // archives them under this exact account. The previous sync + re-read +
-        // second live request could hit Bybit three times, get rate-limited and
-        // replace visible rows with an empty archive on the next refresh.
-        return await mod.fetchCardTxnsLive({
-          accountId: data.accountId,
-          status: data.status,
-          page: data.page,
-          pageSize: data.pageSize,
-          hideReversed,
-        });
-      } catch (e) {
-        console.error("live card txns fallback failed:", (e as Error)?.message);
-      }
-    }
+    // Reading a table never starts provider work. The always-on scheduler and
+    // explicit sync action share one DB lease and confirmation pipeline.
     return archived;
   });
 
@@ -444,7 +426,6 @@ export const getBybitLedger = createServerFn({ method: "POST" })
     // Reads enforce the effective cycle themselves. Cleanup runs in the deep
     // sync; never block a visible page on destructive maintenance work.
     const mod = await import("./bybit.server");
-    if (data.page === 1) await mod.pullFromBybit();
     return mod.fetchLedgerPage({ ...data, hideReversed: false });
   });
 

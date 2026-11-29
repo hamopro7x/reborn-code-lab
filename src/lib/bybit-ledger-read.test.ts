@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createClient } from "@supabase/supabase-js";
 
 const { requests, response } = vi.hoisted(() => ({
   requests: [] as URL[],
   response: { fail: false, pastEnd: false, createdAt: "2026-10-31T18:17:50Z", confirmationState: null as string | null },
 }));
 
-vi.mock("@/integrations/supabase/client.server", async () => {
-  const { createClient } = await import("@supabase/supabase-js");
+vi.mock("@/integrations/supabase/client.server", () => {
   return {
     supabaseAdmin: createClient("https://ledger-test.supabase.co", "test-key", {
       auth: { persistSession: false, autoRefreshToken: false },
@@ -93,6 +93,21 @@ describe("saved Bybit movements remain readable in central and shift lists", () 
     const query = requests.find((url) => url.pathname.endsWith("/work_txn_assignments"));
     expect(query?.searchParams.get("shift_id")).toBe("eq.shift");
     expect(query?.searchParams.get("user_id")).toBe("eq.employee");
+  });
+
+  it("central, employee and individual adapters agree on the same persisted transaction", async () => {
+    const [central, employee, individual] = await Promise.all([
+      fetchLedgerPage({ group: "txns", accountId: "account" }),
+      workTable({ userId: "employee", shiftId: "shift" }),
+      fetchCardTxnsPage({ accountId: "account" }),
+    ]);
+    expect(central.rows[0]?.refId).toBe("txn");
+    expect(employee.rows[0]?.ledgerId).toBe(central.rows[0]?.id);
+    expect(individual.rows[0]?.id).toBe("txn");
+    expect(central.rows[0]?.amount).toBe(-12);
+    expect(employee.rows[0]?.amount).toBe(-12);
+    expect(individual.rows[0]?.amount).toBe(12);
+    expect(requests.every((url) => url.hostname === "ledger-test.supabase.co")).toBe(true);
   });
 
   it("reports a ledger read failure rather than returning an empty successful page", async () => {

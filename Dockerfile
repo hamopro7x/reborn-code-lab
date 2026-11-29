@@ -34,6 +34,7 @@ ENV NODE_ENV=production \
 
 COPY --from=build /app/.output ./.output
 COPY --from=build /app/scripts/fly-start.mjs ./scripts/fly-start.mjs
+COPY --from=build /app/scripts/bybit-poll.mjs ./scripts/bybit-poll.mjs
 
 EXPOSE 3000
 CMD ["node", "scripts/fly-start.mjs"]

@@ -19,3 +19,5 @@
 - Public Agent RPC forwarding streams bounded request bytes and keeps its four-function allowlist and device-secret contract unchanged.
 - SSR diagnostics use structured name/code only, because provider errors can contain secrets or customer data; JSON responses are never shared-cacheable.
 - Default Fly-host rejection is centralized in production-host.ts with only the exact public GET/HEAD build-version exception; internal probes must remain usable without exposing pages or bypassing endpoint auth.
+- Bybit recent/manual polling shares a renewable compare-owner database lease; separate bounded history/asset lanes never hold up card reads. Touched account-scoped ledger references drive assignment, and failures retry instead of silently succeeding.
+- Bybit screens are database-only reads with one active-query refresh contract/fallback per QueryClient; keep durable confirmation and shared financial predicates unchanged, because provider fetches per screen multiply latency/load.

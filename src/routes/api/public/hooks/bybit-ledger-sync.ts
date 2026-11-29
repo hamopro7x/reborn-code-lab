@@ -1,8 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 /**
- * Background ledger sync. Called by the scheduler every minute and by the admin
- * panel while it is open, so new transactions land in the central ledger with no
+ * Background ledger sync. Called by the always-on Node/VPS scheduler, so new transactions land in the central ledger with no
  * manual action. Bybit exposes no webhook for card activity, so this is the
  * fastest safe polling hop.
  *
@@ -27,49 +26,17 @@ export const Route = createFileRoute("/api/public/hooks/bybit-ledger-sync")({
           return json({ error: "unauthorized" }, 401);
         }
 
-        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-        const now = new Date();
-        const lease = new Date(now.getTime() + 60_000).toISOString();
-
-        const { data: locked, error: lockError } = await supabaseAdmin
-          .from("bybit_sync_state")
-          .update({ lease_until: lease })
-          .eq("id", "ledger")
-          .eq("paused", false)
-          .or(`lease_until.is.null,lease_until.lt.${now.toISOString()}`)
-          .select("id")
-          .maybeSingle();
-
-        // A failing lease write means bad/missing service credentials, not a
-        // concurrent run. Reporting it separately makes self-hosted setups
-        // debuggable instead of looping on "busy_or_paused" forever.
-        if (lockError) {
-          return json({ skipped: true, reason: "lock_failed", error: lockError.message }, 500);
-        }
-        if (!locked) return json({ skipped: true, reason: "busy_or_paused" });
-
-        const mod = await import("@/lib/bybit.server");
-        let result: Record<string, unknown> = {};
         try {
-          // Fast path only: newest page per account, all accounts in parallel.
-          // The heavy month walk runs separately in the background.
+          // Lock lives in the shared entry point, including authenticated manual callers.
+          const mod = await import("@/lib/bybit.server");
           const recent = await mod.syncAllRecent();
-          await mod.resumeCardFollowup();
-          result = { saved: recent.saved, accounts: recent.accounts };
-        } catch (e) {
-          result = { error: e instanceof Error ? e.message : "sync failed" };
+          mod.runDeepSyncIfDue();
+          return json({ ok: true, ...recent });
+        } catch {
+          // No provider response bodies/credential details in logs or state.
+          console.warn("[bybit-sync] recent cycle failed");
+          return json({ ok: false, error: "recent_sync_failed" }, 503);
         }
-
-        // Confirmation/reconciliation never deletes provider evidence.
-
-
-        await supabaseAdmin
-          .from("bybit_sync_state")
-          .update({ lease_until: null, last_run_at: new Date().toISOString(), last_result: result as never })
-          .eq("id", "ledger");
-
-        mod.runDeepSyncIfDue();
-        return json({ ok: !("error" in result), ...result });
       },
     },
   },
@@ -78,6 +45,6 @@ export const Route = createFileRoute("/api/public/hooks/bybit-ledger-sync")({
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
   });
 }

@@ -1,5 +1,11 @@
 # خطة النقل الكامل إلى VPS
 
+## Bybit polling latency — 29 November 2026
+- [x] Trace scheduler/lease/provider/archive/ledger/assignment and active three-view cache paths; preserve 30-second confirmation and financial rules. Read-only production inspection confirms scheduler unpaused and transaction Realtime publication absent.
+- [x] Implement 3–5s clamped server cadence, renewable owner-fenced lease/finally cleanup, bounded recent-card priority, independent history/assets, targeted assignment and shared DB-only refresh. Full suite 54 files / 386 tests passed; Node/shell syntax, diff and automatic build OK. Exact evidence/files in BYBIT-SYNC-2026-11-29.md.
+- [x] Record verification and remaining external gates; no production writes, migrations, secrets, deployment or infrastructure changes.
+- [ ] Owner-side always-on Fly availability (idle-stop/zero Machines currently blocks no-visitor polling), real Node build/boot/deployment and authenticated all-account timing/confirmation/reversal observation. Blockers: production settings/deployment require separate owner action; credentials/session/real quota timing unavailable here. Realtime remains optional owner-side publication; 5s DB fallback does not require it.
+
 ## Launch preparation — 21 November 2026
 - [x] Rechecked committed VPS checklist at 5410d859 (old executable setup steps already absent); removed ambiguous legacy-utility wording, explicitly retained mag-pro1.com/OAuth and existing Supabase. Documentation checks and 47 files / 360 tests passed at 20:53:55 UTC; no production changes. Existing owner-side release gates below remain open.
 - [x] Correct VPS checklist/README/env example for application-only release using existing Supabase kcdsdaytrnzoiharmyxo; remove new-project/migration/credential regeneration instructions. Preserve jobs/settings; document exact build/runtime names. Narrow public liveness exception passes host-policy tests; full suite 47 files / 360 tests; automatic build OK 20:52:08 UTC. Development Fly Host is rejected by Vite (403 before middleware); actual Node host/health verification remains an owner-side gate, not claimed tested.

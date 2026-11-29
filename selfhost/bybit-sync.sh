@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # مزامنة Bybit من سيرفرك بدون Docker (بديل خدمة bybit-cron)
-# مثال crontab (كل 5 دقائق):
-#   */5 * * * * set -a; . /opt/mag-pro1/selfhost/.env; set +a; /opt/mag-pro1/selfhost/bybit-sync.sh >> /var/log/bybit-sync.log 2>&1
+# حلقة دائمة؛ لا تستخدم cron كل خمس دقائق. احتفظ بخدمة التشغيل الحالية والسر الحالي.
+# --once لطلب تشخيصي واحد فقط؛ التشغيل الافتراضي يستمر كل 3–5 ثوانٍ.
 set -euo pipefail
 
 APP_URL="${APP_URL:-http://127.0.0.1:3000}"
@@ -10,7 +10,7 @@ TIMEOUT="${SYNC_TIMEOUT_SECONDS:-120}"
 LOCK_FILE="${SYNC_LOCK_FILE:-/tmp/bybit-sync.lock}"
 
 if [ -z "$HOOK_SECRET" ]; then
-  echo "FATAL: SYNC_HOOK_SECRET is required (generate with: openssl rand -hex 32)" >&2
+  echo "FATAL: existing SYNC_HOOK_SECRET runtime configuration is required" >&2
   exit 1
 fi
 
@@ -18,6 +18,12 @@ fi
 if command -v flock >/dev/null 2>&1 && [ "${SYNC_LOCKED:-0}" != "1" ]; then
   export SYNC_LOCKED=1
   exec flock -n "$LOCK_FILE" "$0" "$@"
+fi
+
+if [ "${1:-}" != "--once" ]; then
+  export SYNC_URL="$APP_URL/api/public/hooks/bybit-ledger-sync"
+  export SYNC_TIMEOUT_SECONDS="$TIMEOUT"
+  exec sh "$(dirname "$0")/sync-loop.sh"
 fi
 
 code=$(curl -sS -o /tmp/bybit-sync-out -w '%{http_code}' \

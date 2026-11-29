@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createClient } from "@supabase/supabase-js";
 
 const state = vi.hoisted(() => ({ requests: [] as URL[], accountIds: [] as string[] }));
 
-vi.mock("@/integrations/supabase/client.server", async () => {
-  const { createClient } = await import("@supabase/supabase-js");
+vi.mock("@/integrations/supabase/client.server", () => {
   return {
     supabaseAdmin: createClient("https://account-test.supabase.co", "test-key", {
       auth: { persistSession: false, autoRefreshToken: false },
@@ -11,6 +11,10 @@ vi.mock("@/integrations/supabase/client.server", async () => {
         fetch: async (input, init) => {
           const url = new URL(String(input));
           state.requests.push(url);
+          if (url.pathname.endsWith("/bybit_sync_state")) {
+            return new Response(JSON.stringify(init?.method === "PATCH" ? { id: "ledger" } : { id: "ledger", paused: false }),
+              { headers: { "content-type": "application/json" } });
+          }
           if (url.pathname.endsWith("/bybit_account_get_keys")) {
             const body = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
             state.accountIds.push(String(body["p_account_id"]));

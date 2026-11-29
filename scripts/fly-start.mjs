@@ -1,3 +1,4 @@
+import { startBybitPoll } from "./bybit-poll.mjs";
 // نقطة تشغيل الإنتاج على Fly.io
 // تُوحّد أسماء متغيرات Supabase قبل تشغيل السيرفر حتى لا يظهر خطأ
 // "Missing Supabase environment variable(s)" لو الأسرار مضبوطة بأسماء VITE_* فقط.
@@ -91,27 +92,5 @@ await import("../.output/server/index.mjs");
 // حتى لو مفيش حد فاتح صفحة المعاملات.
 // عند فشل المزامنة (قاعدة بطيئة أو واقفة) نبطّئ تدريجيًا بدل ما نضغط عليها
 // كل 5 ثواني، ونرجع للسرعة العادية أول ما تنجح دورة واحدة.
-const SYNC_EVERY_MS = Number(process.env["SYNC_INTERVAL_MS"] || 5_000);
-const SYNC_MAX_BACKOFF_MS = 120_000;
 const syncUrl = `http://127.0.0.1:${process.env["PORT"]}/api/public/hooks/bybit-ledger-sync`;
-let syncDelay = SYNC_EVERY_MS;
-const tick = async () => {
-  let healthy = false;
-  try {
-    const res = await fetch(syncUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-sync-secret": process.env["SYNC_HOOK_SECRET"] },
-      body: "{}",
-      signal: AbortSignal.timeout(60_000),
-    });
-    const body = await res.json().catch(() => ({}));
-    healthy = res.ok && body?.ok !== false;
-    if (!healthy) console.warn(`[fly-start] bybit sync unhealthy (${res.status})`);
-  } catch {
-    console.error("[fly-start] background bybit sync request failed");
-  } finally {
-    syncDelay = healthy ? SYNC_EVERY_MS : Math.min(syncDelay * 2, SYNC_MAX_BACKOFF_MS);
-    setTimeout(tick, syncDelay);
-  }
-};
-setTimeout(tick, 15_000);
+startBybitPoll({ url: syncUrl, secret: process.env["SYNC_HOOK_SECRET"], interval: process.env["SYNC_INTERVAL_MS"] });
