@@ -1,0 +1,68 @@
+import { createFileRoute } from "@tanstack/react-router";
+
+function resultPage(ok: boolean, message: string) {
+  const safe = message.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+  const payload = JSON.stringify({ type: "mgpro-tiktok-oauth", ok, message }).replace(/</g, "\\u003c");
+  return new Response(`<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>MG Pro</title><body style="font-family:sans-serif;background:#0b0b0b;color:#eee;text-align:center;padding:40px"><p>${safe}</p><script>try{if(window.opener)window.opener.postMessage(${payload},location.origin)}catch(e){}setTimeout(()=>location.replace("/admin?panel=tiktok"),1400)</script></body></html>`, {
+    status: ok ? 200 : 400,
+    headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "Set-Cookie": "mgpro_tiktok_oauth=; Path=/api/public/tiktok-oauth; Max-Age=0; HttpOnly; Secure; SameSite=Lax" },
+  });
+}
+const redirectUri = () => process.env.TIKTOK_REDIRECT_URI || "https://mag-pro1.com/api/public/tiktok-oauth/callback";
+export const Route = createFileRoute("/api/public/tiktok-oauth/callback")({
+  server: { handlers: { GET: async ({ request }) => {
+    const url = new URL(request.url);
+    const state = url.searchParams.get("state") ?? "";
+    const code = url.searchParams.get("code") ?? "";
+    if (url.searchParams.get("error")) return resultPage(false, "تم إلغاء ربط TikTok");
+    if (!state || !code || state.length > 300 || code.length > 2000) return resultPage(false, "طلب ربط غير صالح");
+    const cookie = (request.headers.get("cookie") ?? "").split(/;\s*/).find(v => v.startsWith("mgpro_tiktok_oauth="));
+    const nonce = cookie?.slice("mgpro_tiktok_oauth=".length) ?? "";
+    if (!nonce) return resultPage(false, "ابدأ الربط من لوحة MG Pro في نفس المتصفح");
+    try {
+      const [{ hash, encrypt }, { supabaseAdmin }] = await Promise.all([
+        import("@/lib/tiktok/crypto.server"), import("@/integrations/supabase/client.server"),
+      ]);
+      const admin: any = supabaseAdmin;
+      const stateHash = hash(state + ":" + nonce);
+      const now = new Date().toISOString();
+      const { data: st } = await admin.from("tiktok_oauth_states").update({ used_at: now })
+        .eq("state_hash", stateHash).is("used_at", null).gt("expires_at", now).select("user_id").maybeSingle();
+      if (!st) return resultPage(false, "انتهت صلاحية طلب الربط؛ ابدأ من جديد");
+      const { data: roles } = await admin.from("user_roles").select("role").eq("user_id", st.user_id);
+      if (!(roles ?? []).some((r: any) => r.role === "admin")) return resultPage(false, "غير مصرح بإكمال الربط");
+      const clientKey = process.env.TIKTOK_CLIENT_KEY;
+      const clientSecret = process.env.TIKTOK_CLIENT_SECRET;
+      if (!clientKey || !clientSecret) throw new Error("missing_credentials");
+      const tokenRes = await fetch("https://open.tiktokapis.com/v2/oauth/token/", {
+        method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ client_key: clientKey, client_secret: clientSecret, code, grant_type: "authorization_code", redirect_uri: redirectUri() }),
+      });
+      const tokenJson: any = await tokenRes.json();
+      if (!tokenRes.ok || tokenJson.error?.code !== "ok" || !tokenJson.data?.access_token || !tokenJson.data?.refresh_token) throw new Error("token_exchange_failed");
+      const token = tokenJson.data;
+      const profileRes = await fetch("https://open.tiktokapis.com/v2/user/info/?fields=open_id,avatar_url,display_name", {
+        headers: { Authorization: "Bearer " + token.access_token },
+      });
+      const profileJson: any = await profileRes.json();
+      if (!profileRes.ok || profileJson.error?.code !== "ok" || !profileJson.data?.user?.open_id) throw new Error("profile_fetch_failed");
+      const u = profileJson.data.user;
+      const { data: account, error: upErr } = await admin.from("tiktok_accounts").upsert({
+        open_id: u.open_id, display_name: u.display_name || "TikTok User", avatar_url: u.avatar_url ?? null,
+        profile_url: u.profile_deep_link ?? null, bio_description: u.bio_description ?? null,
+        scope: token.scope ?? "", linked_by: st.user_id, updated_at: now,
+      }, { onConflict: "open_id" }).select("id").single();
+      if (upErr || !account) throw new Error("account_save_failed");
+      const { error: secretErr } = await admin.from("tiktok_account_secrets").upsert({
+        account_id: account.id, access_token_ciphertext: encrypt(token.access_token), refresh_token_ciphertext: encrypt(token.refresh_token),
+        access_expires_at: new Date(Date.now() + token.expires_in * 1000).toISOString(),
+        refresh_expires_at: new Date(Date.now() + token.refresh_expires_in * 1000).toISOString(), updated_at: now,
+      }, { onConflict: "account_id" });
+      if (secretErr) throw new Error("secret_save_failed");
+      return resultPage(true, "تم ربط حساب TikTok بنجاح");
+    } catch (error: any) {
+      console.error("TikTok OAuth callback failed:", String(error?.message ?? error).slice(0, 100));
+      return resultPage(false, "تعذر إكمال الربط. راجع إعدادات TikTok وحاول مرة أخرى");
+    }
+  } } },
+});

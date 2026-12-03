@@ -53,6 +53,7 @@ import { WorkSheetPanel } from "@/components/admin/WorkSheetPanel";
 import { AdminSheet } from "@/components/admin/AdminSheet";
 import { GmailInbox, MailNotifier } from "@/components/admin/GmailInbox";
 import { StaffChat } from "@/components/admin/StaffChat";
+import { TikTokAccountsPanel } from "@/components/admin/TikTokAccountsPanel";
 import { MessagesSquare } from "lucide-react";
 import { Mail } from "lucide-react";
 
@@ -69,11 +70,11 @@ import { getPaymentIconUrl, preparePaymentIconUpload } from "@/lib/payments.func
 
 type PanelKey =
   | "overview" | "orders" | "categories" | "products" | "customers" | "employees"
-  | "reviews" | "payments" | "currencies" | "timers" | "settings" | "courses" | "devices" | "reports" | "remote" | "cardtx" | "apikey" | "worksheet" | "sheet" | "mail" | "chat";
+  | "reviews" | "payments" | "currencies" | "timers" | "settings" | "courses" | "devices" | "reports" | "remote" | "cardtx" | "apikey" | "worksheet" | "sheet" | "mail" | "chat" | "tiktok";
 
 const panelKeys: PanelKey[] = [
   "overview", "orders", "categories", "customers", "employees",
-  "reviews", "payments", "currencies", "timers", "settings", "courses", "devices", "reports", "remote", "cardtx", "apikey", "worksheet", "sheet", "mail", "chat",
+  "reviews", "payments", "currencies", "timers", "settings", "courses", "devices", "reports", "remote", "cardtx", "apikey", "worksheet", "sheet", "mail", "chat", "tiktok",
 ];
 
 
@@ -153,7 +154,8 @@ function Admin() {
   });
   const shared = sharedQ.data ?? [];
   const basePanels: PanelKey[] = ["orders", "courses", "worksheet", "mail", "chat"];
-  const employeeAllowed = (key: PanelKey) => basePanels.includes(key) || shared.includes(key);
+  // TikTok account data is strictly admin-only and cannot be shared with employees.
+  const employeeAllowed = (key: PanelKey) => key !== "tiktok" && (basePanels.includes(key) || shared.includes(key));
   const canView = (key: PanelKey) => adminOnly || employeeAllowed(key);
   const readOnly = isEmployee && !basePanels.includes(panel);
   async function toggleShare(key: PanelKey, on: boolean) {
@@ -229,6 +231,7 @@ function Admin() {
         { key: "currencies", label: "العملات", icon: Coins, adminOnly: true },
         { key: "apikey", label: "مفاتيح API (Bybit)", icon: KeyRound, adminOnly: true },
         { key: "settings", label: "الإعدادات", icon: Settings2, adminOnly: true },
+        { key: "tiktok", label: "حسابات TikTok", icon: PlayCircle, adminOnly: true },
       ],
     },
   ];
@@ -341,6 +344,7 @@ function Admin() {
             {panel === "sheet" && adminOnly && <AdminSheet />}
             {panel === "mail" && canView("mail") && <GmailInbox isAdmin={adminOnly} />}
             {panel === "chat" && <StaffChat targetId={search.message} />}
+            {panel === "tiktok" && canView("tiktok") && <TikTokAccountsPanel isAdmin={adminOnly} />}
 
 
             
