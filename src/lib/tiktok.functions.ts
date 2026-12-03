@@ -70,8 +70,13 @@ export const getTikTokAccountData = createServerFn({ method: "POST" }).middlewar
     if (!account || !secret) throw new Error("الحساب غير موجود");
     const access = await tokenFor(account, secret, admin);
     const headers = { Authorization: "Bearer " + access };
+    const granted = new Set(String(account.scope ?? "").split(/[\\s,]+/).filter(Boolean));
+    if (!granted.has("video.list")) throw new Error("حساب TikTok لم يمنح صلاحية قراءة الفيديوهات؛ أعد الربط بعد تفعيل video.list");
+    const fields = ["open_id", "avatar_url", "display_name"];
+    if (granted.has("user.info.profile")) fields.push("profile_deep_link", "bio_description", "is_verified");
+    if (granted.has("user.info.stats")) fields.push("follower_count", "following_count", "likes_count", "video_count");
     const [profileRes, videosRes] = await Promise.all([
-      fetch(API + "/v2/user/info/?fields=open_id,avatar_url,display_name,profile_deep_link,bio_description,is_verified,follower_count,following_count,likes_count,video_count", { headers }),
+      fetch(API + "/v2/user/info/?fields=" + fields.join(","), { headers }),
       fetch(API + "/v2/video/list/?fields=id,title,video_description,duration,cover_image_url,embed_link,share_url,view_count,like_count,comment_count,share_count,create_time", { method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify({ max_count: 20 }) }),
     ]);
     const [profile, videos] = await Promise.all([profileRes.json(), videosRes.json()]) as any[];
