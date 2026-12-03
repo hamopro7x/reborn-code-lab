@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 function resultPage(ok: boolean, message: string) {
   const safe = message.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
   const payload = JSON.stringify({ type: "mgpro-tiktok-oauth", ok, message }).replace(/</g, "\\u003c");
-  return new Response(`<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>MG Pro</title><body style="font-family:sans-serif;background:#0b0b0b;color:#eee;text-align:center;padding:40px"><p>${safe}</p><script>try{if(window.opener)window.opener.postMessage(${payload},location.origin)}catch(e){}setTimeout(()=>window.close(),1200)</script></body></html>`, {
+  return new Response(`<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>MG Pro</title><body style="font-family:sans-serif;background:#0b0b0b;color:#eee;text-align:center;padding:40px"><p>${safe}</p><script>try{if(window.opener)window.opener.postMessage(${payload},location.origin)}catch(e){}setTimeout(()=>location.replace("/admin?panel=tiktok"),1400)</script></body></html>`, {
     status: ok ? 200 : 400,
     headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "Set-Cookie": "mgpro_tiktok_oauth=; Path=/api/public/tiktok-oauth; Max-Age=0; HttpOnly; Secure; SameSite=Lax" },
   });
@@ -16,11 +16,11 @@ export const Route = createFileRoute("/api/public/tiktok-oauth/callback")({
     const code = url.searchParams.get("code") ?? "";
     if (url.searchParams.get("error")) return resultPage(false, "تم إلغاء ربط TikTok");
     if (!state || !code || state.length > 300 || code.length > 2000) return resultPage(false, "طلب ربط غير صالح");
-    const cookie = (request.headers.get("cookie") ?? "").split(/;\\s*/).find(v => v.startsWith("mgpro_tiktok_oauth="));
+    const cookie = (request.headers.get("cookie") ?? "").split(/;\s*/).find(v => v.startsWith("mgpro_tiktok_oauth="));
     const nonce = cookie?.slice("mgpro_tiktok_oauth=".length) ?? "";
     if (!nonce) return resultPage(false, "ابدأ الربط من لوحة MG Pro في نفس المتصفح");
     try {
-      const [{ hash, safeEqual, encrypt }, { supabaseAdmin }] = await Promise.all([
+      const [{ hash, encrypt }, { supabaseAdmin }] = await Promise.all([
         import("@/lib/tiktok/crypto.server"), import("@/integrations/supabase/client.server"),
       ]);
       const admin: any = supabaseAdmin;
@@ -41,7 +41,7 @@ export const Route = createFileRoute("/api/public/tiktok-oauth/callback")({
       const tokenJson: any = await tokenRes.json();
       if (!tokenRes.ok || tokenJson.error?.code !== "ok" || !tokenJson.data?.access_token || !tokenJson.data?.refresh_token) throw new Error("token_exchange_failed");
       const token = tokenJson.data;
-      const profileRes = await fetch("https://open.tiktokapis.com/v2/user/info/?fields=open_id,avatar_url,display_name,profile_deep_link,bio_description", {
+      const profileRes = await fetch("https://open.tiktokapis.com/v2/user/info/?fields=open_id,avatar_url,display_name", {
         headers: { Authorization: "Bearer " + token.access_token },
       });
       const profileJson: any = await profileRes.json();
