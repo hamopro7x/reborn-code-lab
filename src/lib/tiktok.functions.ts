@@ -39,7 +39,7 @@ async function tokenFor(account: any, secret: any, admin: any) {
   const { decrypt, encrypt } = await import("@/lib/tiktok/crypto.server");
   if (Date.parse(secret.access_expires_at) > Date.now() + 60_000) return decrypt(secret.access_token_ciphertext);
   if (secret.refresh_expires_at && Date.parse(secret.refresh_expires_at) <= Date.now()) throw new Error("انتهت صلاحية ربط TikTok؛ أعد الربط");
-  const form = new URLSearchParams({ client_key: process.env.TIKTOK_CLIENT_KEY!, client_secret: process.env.TIKTOK_CLIENT_SECRET!, grant_type: "refresh_token", refresh_token: decrypt(secret.refresh_token_ciphertext });
+  const form = new URLSearchParams({ client_key: process.env.TIKTOK_CLIENT_KEY!, client_secret: process.env.TIKTOK_CLIENT_SECRET!, grant_type: "refresh_token", refresh_token: decrypt(secret.refresh_token_ciphertext) });
   const response = await fetch(API + "/v2/oauth/token/", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: form });
   const json: any = await response.json();
   if (!response.ok || json.error?.code !== "ok") throw new Error("تعذر تجديد صلاحية TikTok");
