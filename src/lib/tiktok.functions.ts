@@ -86,7 +86,13 @@ export const getTikTokAccountData = createServerFn({ method: "POST" }).middlewar
     if (!profileRes.ok || profile.error?.code !== "ok") throw new Error("تعذر تحميل ملف TikTok الشخصي");
     if (!videosRes.ok || videos.error?.code !== "ok") throw new Error("تعذر تحميل فيديوهات TikTok");
     const u = profile.data.user;
-    await admin.from("tiktok_accounts").update({ display_name: u.display_name, avatar_url: u.avatar_url, profile_url: u.profile_deep_link, bio_description: u.bio_description, updated_at: new Date().toISOString() }).eq("id", data.id);
+    const accountPatch: Record<string, unknown> = { display_name: u.display_name, avatar_url: u.avatar_url, updated_at: new Date().toISOString() };
+    if (granted.has("user.info.profile")) {
+      accountPatch.profile_url = u.profile_deep_link ?? null;
+      accountPatch.bio_description = u.bio_description ?? null;
+    }
+    const { error: accountUpdateError } = await admin.from("tiktok_accounts").update(accountPatch).eq("id", data.id);
+    if (accountUpdateError) throw new Error("تعذر حفظ بيانات حساب TikTok");
     return { profile: u, videos: videos.data.videos ?? [] };
   });
 
