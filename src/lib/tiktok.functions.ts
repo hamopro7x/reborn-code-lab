@@ -15,7 +15,10 @@ async function db() { return (await import("@/integrations/supabase/client.serve
 const REDIRECT = () => process.env.TIKTOK_REDIRECT_URI || "https://mag-pro1.com/api/public/tiktok-oauth/callback";
 const API = "https://open.tiktokapis.com";
 
-export const tiktokMe = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => ({ role: await roleOf(context.supabase, context.userId) }));
+export const tiktokMe = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  if (await roleOf(context.supabase, context.userId) !== "admin") throw new Error("هذا القسم للأدمن فقط");
+  return { role: "admin" as const };
+});
 
 export const startTikTokLink = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   if (await roleOf(context.supabase, context.userId) !== "admin") throw new Error("الربط للأدمن فقط");
@@ -53,7 +56,7 @@ async function tokenFor(account: any, secret: any, admin: any) {
 }
 
 export const listTikTokAccounts = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
-  await roleOf(context.supabase, context.userId);
+  if (await roleOf(context.supabase, context.userId) !== "admin") throw new Error("هذا القسم للأدمن فقط");
   const admin = await db();
   const { data, error } = await admin.from("tiktok_accounts").select("id,open_id,display_name,avatar_url,profile_url,bio_description,scope,linked_at").order("linked_at", { ascending: false });
   if (error) throw new Error("تعذر تحميل حسابات TikTok");
@@ -63,7 +66,7 @@ export const listTikTokAccounts = createServerFn({ method: "GET" }).middleware([
 export const getTikTokAccountData = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i))
   .handler(async ({ data, context }) => {
-    await roleOf(context.supabase, context.userId);
+    if (await roleOf(context.supabase, context.userId) !== "admin") throw new Error("هذا القسم للأدمن فقط");
     const admin = await db();
     const { data: account } = await admin.from("tiktok_accounts").select("*").eq("id", data.id).maybeSingle();
     const { data: secret } = await admin.from("tiktok_account_secrets").select("*").eq("account_id", data.id).maybeSingle();
