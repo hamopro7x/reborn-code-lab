@@ -11,7 +11,7 @@ async function roleOf(supabase: any, userId: string): Promise<Role> {
   if (roles.includes("employee")) return "employee";
   throw new Error("غير مصرح");
 }
-async function db() { return (await import("@/integrations/supabase/client.server")).supabaseAdmin; }
+async function db() { return (await import("@/integrations/supabase/client.server")).supabaseAdmin as any; }
 const REDIRECT = () => process.env.TIKTOK_REDIRECT_URI || "https://mag-pro1.com/api/public/tiktok-oauth/callback";
 const API = "https://open.tiktokapis.com";
 
