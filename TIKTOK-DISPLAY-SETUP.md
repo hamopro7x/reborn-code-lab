@@ -1,6 +1,6 @@
 # TikTok Display API setup
 
-The staff-only TikTok panel uses the official TikTok Login Kit OAuth 2.0 flow and Display API. It is read-only: it does not publish, edit, or delete videos.
+The MG Pro website is `https://mag-pro1.com/` and the TikTok platform selected previously was Web/Desktop. Login Kit had been added in the Developer Portal. The current implementation uses this exact callback URL: `https://mag-pro1.com/api/public/tiktok-oauth/callback` (the earlier `/auth/tiktok/callback` was only a proposed example, not a confirmed registered callback). The staff-only panel uses the official TikTok Login Kit OAuth 2.0 flow and Display API. It is read-only: it does not publish, edit, or delete videos.
 
 ## Required server environment
 
@@ -21,14 +21,14 @@ Configure these values in the production runtime secret store (never in Vite/cli
 
 ## Database
 
-Apply `supabase/migrations/20261203150000_tiktok_display_oauth.sql` to the production Supabase project before enabling the flow. Tables are RLS-enabled and inaccessible to anon/authenticated roles; server-side service-role code is the only data path.
+The migration `tiktok_display_oauth` has already been applied to the connected Supabase production project. Tables are RLS-enabled and inaccessible to anon/authenticated roles; server-side service-role code is the only data path.
 
 ## Verification
 
 - Admin starts linking; OAuth state is one-time, short-lived, and bound to an HttpOnly SameSite cookie.
 - Callback checks the state and re-reads the admin role before exchanging the code.
 - Access and refresh tokens are AES-256-GCM encrypted at rest.
-- Employees can read account/profile/video data but cannot link or unlink accounts.
+- Only the administrator can read account/profile/video data, link, or unlink accounts.
 - Customers have no route to the admin workspace.
 - TikTok API results are fetched server-side; secrets and tokens never enter browser responses.
 
