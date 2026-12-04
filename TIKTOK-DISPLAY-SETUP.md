@@ -4,12 +4,17 @@ The MG Pro website is `https://mag-pro1.com/` and the TikTok platform selected p
 
 ## Required server environment
 
-Configure these values in the production runtime secret store (never in Vite/client variables):
+Configure these values in the server runtime secret store (never in Vite/client variables):
 
-- `TIKTOK_CLIENT_KEY`: Client Key from the TikTok Developer Portal.
-- `TIKTOK_CLIENT_SECRET`: regenerated Client Secret from the TikTok Developer Portal. Do not reuse a secret exposed in a screenshot or chat.
+- `TIKTOK_ENV`: set to `sandbox` only while testing the Sandbox app; set to `production` for the production app. Defaults to production if omitted.
+- `TIKTOK_SANDBOX_CLIENT_KEY`: Sandbox Client Key from the TikTok Developer Portal.
+- `TIKTOK_SANDBOX_CLIENT_SECRET`: Sandbox Client Secret from the TikTok Developer Portal.
+- `TIKTOK_CLIENT_KEY`: Production Client Key from the TikTok Developer Portal.
+- `TIKTOK_CLIENT_SECRET`: regenerated Production Client Secret. Do not reuse a secret exposed in a screenshot or chat.
 - `TIKTOK_REDIRECT_URI`: exactly `https://mag-pro1.com/api/public/tiktok-oauth/callback`.
 - `TIKTOK_TOKEN_ENCRYPTION_KEY`: a base64-encoded 32-byte key. Generate with `openssl rand -base64 32`. Keep it stable; changing it makes previously stored tokens unreadable.
+
+The OAuth start, callback token exchange, and refresh-token flow all use the same credential pair selected by `TIKTOK_ENV`. Sandbox credentials are never substituted into Production automatically. Use separate app credentials and do not switch the live production environment to Sandbox while customers depend on TikTok linking.
 
 ## TikTok Developer Portal
 
