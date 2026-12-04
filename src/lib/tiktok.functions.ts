@@ -56,7 +56,8 @@ async function tokenFor(account: any, secret: any, admin: any) {
 }
 
 export const listTikTokAccounts = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
-  if (await roleOf(context.supabase, context.userId) !== "admin") throw new Error("هذا القسم للأدمن فقط");
+  const role = await roleOf(context.supabase, context.userId);
+  if (role !== "admin" && role !== "employee") throw new Error("هذا القسم للأدمن والموظفين فقط");
   const admin = await db();
   const { data, error } = await admin.from("tiktok_accounts").select("id,open_id,display_name,avatar_url,profile_url,bio_description,scope,linked_at").order("linked_at", { ascending: false });
   if (error) throw new Error("تعذر تحميل حسابات TikTok");
@@ -66,7 +67,8 @@ export const listTikTokAccounts = createServerFn({ method: "GET" }).middleware([
 export const getTikTokAccountData = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i))
   .handler(async ({ data, context }) => {
-    if (await roleOf(context.supabase, context.userId) !== "admin") throw new Error("هذا القسم للأدمن فقط");
+    const role = await roleOf(context.supabase, context.userId);
+    if (role !== "admin" && role !== "employee") throw new Error("عرض بيانات TikTok متاح للأدمن والموظفين فقط");
     const admin = await db();
     const { data: account } = await admin.from("tiktok_accounts").select("*").eq("id", data.id).maybeSingle();
     const { data: secret } = await admin.from("tiktok_account_secrets").select("*").eq("account_id", data.id).maybeSingle();
