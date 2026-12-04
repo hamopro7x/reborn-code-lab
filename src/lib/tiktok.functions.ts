@@ -61,8 +61,13 @@ async function tokenFor(account: any, secret: any, admin: any) {
   const form = new URLSearchParams({ client_key: clientKey, client_secret: clientSecret, grant_type: "refresh_token", refresh_token: decrypt(secret.refresh_token_ciphertext) });
   const response = await fetch(API + "/v2/oauth/token/", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: form });
   const json: any = await response.json();
-  if (!response.ok || json.error?.code !== "ok") throw new Error("تعذر تجديد صلاحية TikTok");
-  const t = json.data;
+  // OAuth v2 success fields are top-level; errors use a string "error".
+  const t = json?.data ?? json;
+  const oauthError = typeof json?.error === "string" ? json.error : json?.error?.code;
+  if (!response.ok || (oauthError && oauthError !== "ok") || !t?.access_token) {
+    console.error("TikTok refresh rejected:", String(oauthError ?? response.status), String(json?.log_id ?? "").slice(0, 50), String(json?.error_description ?? "").slice(0, 180));
+    throw new Error("تعذر تجديد صلاحية TikTok");
+  }
   const patch: any = { access_token_ciphertext: encrypt(t.access_token), access_expires_at: new Date(Date.now() + t.expires_in * 1000).toISOString(), updated_at: new Date().toISOString() };
   if (t.refresh_token) patch.refresh_token_ciphertext = encrypt(t.refresh_token);
   if (t.refresh_expires_in) patch.refresh_expires_at = new Date(Date.now() + t.refresh_expires_in * 1000).toISOString();
