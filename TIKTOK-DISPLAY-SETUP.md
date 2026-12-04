@@ -1,6 +1,6 @@
 # TikTok Display API setup
 
-The MG Pro website is `https://mag-pro1.com/` and the TikTok platform selected previously was Web/Desktop. Login Kit had been added in the Developer Portal. The current implementation uses this exact callback URL: `https://mag-pro1.com/api/public/tiktok-oauth/callback` (the earlier `/auth/tiktok/callback` was only a proposed example, not a confirmed registered callback). The staff-only panel uses the official TikTok Login Kit OAuth 2.0 flow and Display API. It is read-only: it does not publish, edit, or delete videos.
+The MG Pro website is `https://mag-pro1.com/` and the TikTok platform selected previously was Web/Desktop. Login Kit had been added in the Developer Portal. The current implementation uses this exact callback URL: `https://mag-pro1.com/api/public/tiktok-oauth/callback` (the earlier `/auth/tiktok/callback` was only a proposed example, not a confirmed registered callback). The panel is available to admins and employees. Employees can only view linked account profiles, permitted statistics, and videos; only admins can link or unlink accounts. The integration uses the official TikTok Login Kit OAuth 2.0 flow and Display API. It is read-only: it does not publish, edit, or delete videos.
 
 ## Required server environment
 
@@ -28,7 +28,7 @@ The migration `tiktok_display_oauth` has already been applied to the connected S
 - Admin starts linking; OAuth state is one-time, short-lived, and bound to an HttpOnly SameSite cookie.
 - Callback checks the state and re-reads the admin role before exchanging the code.
 - Access and refresh tokens are AES-256-GCM encrypted at rest.
-- Only the administrator can read account/profile/video data, link, or unlink accounts.
+- Admins and employees can read account/profile/video data; only admins can link or unlink accounts.
 - Customers have no route to the admin workspace.
 - TikTok API results are fetched server-side; secrets and tokens never enter browser responses.
 

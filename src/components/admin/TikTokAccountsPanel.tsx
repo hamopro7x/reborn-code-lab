@@ -26,9 +26,9 @@ export function TikTokAccountsPanel({ isAdmin }: { isAdmin: boolean }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-xl font-black">حسابات TikTok</h2>
-          <p className="mt-1 text-sm text-muted-foreground">ربط رسمي وعرض الحسابات والفيديوهات والإحصائيات المتاحة من TikTok.</p>
+          <p className="mt-1 text-sm text-muted-foreground">عرض الحسابات والفيديوهات والإحصائيات المتاحة من TikTok. الربط وإدارة الحسابات للأدمن فقط.</p>
         </div>
-        <Badge variant="outline" className="gap-1"><ShieldCheck className="size-3.5" /> للأدمن فقط</Badge>
+        <Badge variant="outline" className="gap-1"><ShieldCheck className="size-3.5" /> {isAdmin ? "إدارة الأدمن" : "عرض الموظفين فقط"}</Badge>
       </div>
       {isAdmin && <Card><CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
         <div className="flex items-center gap-2"><LockKeyhole className="size-5 text-muted-foreground" /><div><p className="font-semibold">إدارة الربط</p><p className="text-xs text-muted-foreground">مفاتيح التطبيق والتشفير محفوظة في أسرار الخادم فقط.</p></div></div>
