@@ -49,7 +49,7 @@ export const startTikTokLink = createServerFn({ method: "POST" }).middleware([re
   if (error) throw new Error("تعذر بدء الربط");
   setCookie("mgpro_tiktok_oauth", nonce, { httpOnly: true, secure: true, sameSite: "lax", path: "/api/public/tiktok-oauth", maxAge: 600 });
   const url = new URL("https://www.tiktok.com/v2/auth/authorize/");
-  url.search = new URLSearchParams({ client_key: clientKey, response_type: "code", scope: "user.info.basic,user.info.profile,user.info.stats,video.list", redirect_uri: REDIRECT(), state }).toString();
+  url.search = new URLSearchParams({ client_key: clientKey, response_type: "code", scope: "user.info.basic,user.info.profile,user.info.stats", redirect_uri: REDIRECT(), state }).toString();
   return { url: url.toString() };
 });
 
