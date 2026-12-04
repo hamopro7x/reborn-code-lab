@@ -14,7 +14,7 @@ type VideoItem = { id: string; title?: string; video_description?: string; durat
 export function TikTokAccountsPanel({ isAdmin }: { isAdmin: boolean }) {
   const qc = useQueryClient();
   const [selected, setSelected] = useState<string | null>(null);
-  const [details, setDetails] = useState<Record<string, { profile: any; videos: VideoItem[] }>>({});
+  const [details, setDetails] = useState<Record<string, { profile: any; videos: VideoItem[]; videosPermissionAvailable?: boolean }>>({});
   const accounts = useQuery({ queryKey: ["mgpro-tiktok-accounts"], queryFn: listTikTokAccounts, staleTime: 20_000 });
   const link = useMutation({ mutationFn: startTikTokLink, onSuccess: ({ url }) => { window.location.assign(url); }, onError: (e: any) => toast.error(e?.message || "تعذر بدء ربط TikTok") });
   const load = useMutation({ mutationFn: getTikTokAccountData, onSuccess: (data, vars) => { setDetails(v => ({ ...v, [vars.id]: data })); toast.success("تم تحديث بيانات TikTok"); }, onError: (e: any) => toast.error(e?.message || "تعذر تحميل البيانات") });
@@ -50,7 +50,7 @@ export function TikTokAccountsPanel({ isAdmin }: { isAdmin: boolean }) {
               : data?.videos?.length ? <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{data.videos.map(video => <div key={video.id} className="overflow-hidden rounded-xl border">
                 {video.cover_image_url && <a href={video.share_url || video.embed_link || "#"} target="_blank" rel="noreferrer"><img src={video.cover_image_url} alt="" className="aspect-video w-full object-cover" loading="lazy" /></a>}
                 <div className="space-y-2 p-3"><p className="line-clamp-2 text-sm font-semibold">{video.title || video.video_description || "فيديو TikTok"}</p><div className="flex flex-wrap gap-3 text-xs text-muted-foreground"><span><Eye className="ml-1 inline size-3" />{fmt(video.view_count)}</span><span><Heart className="ml-1 inline size-3" />{fmt(video.like_count)}</span><span><MessageCircle className="ml-1 inline size-3" />{fmt(video.comment_count)}</span><span><Share2 className="ml-1 inline size-3" />{fmt(video.share_count)}</span></div></div>
-              </div>)}</div> : data ? <p className="text-sm text-muted-foreground">لا توجد فيديوهات متاحة لهذا الحساب.</p> : null}
+              </div>)}</div> : data ? <p className="text-sm text-muted-foreground">{data.videosPermissionAvailable === false ? "تم ربط الحساب وعرض بياناته، لكن TikTok لم يمنح التطبيق صلاحية قراءة الفيديوهات (video.list) حتى الآن." : "لا توجد فيديوهات متاحة لهذا الحساب."}</p> : null}
               <Button size="sm" variant="outline" onClick={() => load.mutate({ id: account.id })} disabled={load.isPending}><RefreshCw className="ml-2 size-4" />تحديث البيانات</Button>
             </CardContent>}
           </Card>;
