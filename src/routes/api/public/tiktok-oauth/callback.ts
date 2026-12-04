@@ -11,8 +11,14 @@ function resultPage(ok: boolean, message: string) {
 const redirectUri = () => process.env.TIKTOK_REDIRECT_URI || "https://mag-pro1.com/api/public/tiktok-oauth/callback";
 function tiktokCredentials() {
   const sandbox = process.env.TIKTOK_ENV === "sandbox";
-  const clientKey = sandbox ? process.env.TIKTOK_SANDBOX_CLIENT_KEY : process.env.TIKTOK_CLIENT_KEY;
-  const clientSecret = sandbox ? process.env.TIKTOK_SANDBOX_CLIENT_SECRET : process.env.TIKTOK_CLIENT_SECRET;
+  // Sandbox deployments may store the Sandbox credentials under the legacy
+  // TIKTOK_CLIENT_KEY / TIKTOK_CLIENT_SECRET names configured in Fly secrets.
+  const clientKey = sandbox
+    ? (process.env.TIKTOK_SANDBOX_CLIENT_KEY || process.env.TIKTOK_CLIENT_KEY)
+    : process.env.TIKTOK_CLIENT_KEY;
+  const clientSecret = sandbox
+    ? (process.env.TIKTOK_SANDBOX_CLIENT_SECRET || process.env.TIKTOK_CLIENT_SECRET)
+    : process.env.TIKTOK_CLIENT_SECRET;
   if (!clientKey || !clientSecret) throw new Error(sandbox ? "missing_sandbox_credentials" : "missing_production_credentials");
   return { clientKey, clientSecret };
 }
