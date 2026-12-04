@@ -17,8 +17,8 @@ export function TikTokAccountsPanel({ isAdmin }: { isAdmin: boolean }) {
   const [details, setDetails] = useState<Record<string, { profile: any; videos: VideoItem[]; videosPermissionAvailable?: boolean }>>({});
   const accounts = useQuery({ queryKey: ["mgpro-tiktok-accounts"], queryFn: listTikTokAccounts, staleTime: 20_000 });
   const link = useMutation({ mutationFn: startTikTokLink, onSuccess: ({ url }) => { window.location.assign(url); }, onError: (e: any) => toast.error(e?.message || "تعذر بدء ربط TikTok") });
-  const load = useMutation({ mutationFn: getTikTokAccountData, onSuccess: (data, vars) => { setDetails(v => ({ ...v, [vars.id]: data })); toast.success("تم تحديث بيانات TikTok"); }, onError: (e: any) => toast.error(e?.message || "تعذر تحميل البيانات") });
-  const unlink = useMutation({ mutationFn: unlinkTikTokAccount, onSuccess: () => { toast.success("تم فصل الحساب"); setSelected(null); qc.invalidateQueries({ queryKey: ["mgpro-tiktok-accounts"] }); }, onError: (e: any) => toast.error(e?.message || "تعذر فصل الحساب") });
+  const load = useMutation({ mutationFn: (vars: { id: string }) => getTikTokAccountData({ data: vars }), onSuccess: (data, vars) => { setDetails(v => ({ ...v, [vars.id]: data })); toast.success("تم تحديث بيانات TikTok"); }, onError: (e: any) => toast.error(e?.message || "تعذر تحميل البيانات") });
+  const unlink = useMutation({ mutationFn: (vars: { id: string }) => unlinkTikTokAccount({ data: vars }), onSuccess: () => { toast.success("تم فصل الحساب"); setSelected(null); qc.invalidateQueries({ queryKey: ["mgpro-tiktok-accounts"] }); }, onError: (e: any) => toast.error(e?.message || "تعذر فصل الحساب") });
   const fmt = (n?: number) => typeof n === "number" ? new Intl.NumberFormat("en-US", { notation: n > 9999 ? "compact" : "standard" }).format(n) : "—";
 
   return (
