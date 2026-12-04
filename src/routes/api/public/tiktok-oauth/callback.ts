@@ -50,11 +50,19 @@ export const Route = createFileRoute("/api/public/tiktok-oauth/callback")({
         body: new URLSearchParams({ client_key: clientKey, client_secret: clientSecret, code, grant_type: "authorization_code", redirect_uri: redirectUri() }),
       });
       const tokenJson: any = await tokenRes.json();
-      if (!tokenRes.ok || tokenJson.error?.code !== "ok" || !tokenJson.data?.access_token || !tokenJson.data?.refresh_token) {
-        const apiCode = String(tokenJson.error?.code ?? tokenRes.status).replace(/[^a-zA-Z0-9_.-]/g, "").slice(0, 60);
+      // TikTok OAuth v2 returns token fields at the top level and errors as
+      // { error, error_description, log_id }; older wrappers may nest data.
+      const token = tokenJson?.data ?? tokenJson;
+      const oauthError = typeof tokenJson?.error === "string"
+        ? tokenJson.error
+        : tokenJson?.error?.code;
+      if (!tokenRes.ok || (oauthError && oauthError !== "ok") ||
+          !token?.access_token || !token?.refresh_token || !token?.open_id) {
+        const apiCode = String(oauthError ?? tokenJson?.error_code ?? tokenRes.status).replace(/[^a-zA-Z0-9_.-]/g, "").slice(0, 60);
+        const logId = String(tokenJson?.log_id ?? "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 50);
+        console.error("TikTok OAuth token exchange rejected:", apiCode, logId, String(tokenJson?.error_description ?? "").slice(0, 180));
         throw new Error("token_exchange_failed:" + apiCode);
       }
-      const token = tokenJson.data;
       const profileRes = await fetch("https://open.tiktokapis.com/v2/user/info/?fields=open_id,avatar_url,display_name", {
         headers: { Authorization: "Bearer " + token.access_token },
       });
