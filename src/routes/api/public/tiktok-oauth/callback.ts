@@ -50,30 +50,43 @@ export const Route = createFileRoute("/api/public/tiktok-oauth/callback")({
         body: new URLSearchParams({ client_key: clientKey, client_secret: clientSecret, code, grant_type: "authorization_code", redirect_uri: redirectUri() }),
       });
       const tokenJson: any = await tokenRes.json();
-      if (!tokenRes.ok || tokenJson.error?.code !== "ok" || !tokenJson.data?.access_token || !tokenJson.data?.refresh_token) throw new Error("token_exchange_failed");
+      if (!tokenRes.ok || tokenJson.error?.code !== "ok" || !tokenJson.data?.access_token || !tokenJson.data?.refresh_token) {
+        const apiCode = String(tokenJson.error?.code ?? tokenRes.status).replace(/[^a-zA-Z0-9_.-]/g, "").slice(0, 60);
+        throw new Error("token_exchange_failed:" + apiCode);
+      }
       const token = tokenJson.data;
       const profileRes = await fetch("https://open.tiktokapis.com/v2/user/info/?fields=open_id,avatar_url,display_name", {
         headers: { Authorization: "Bearer " + token.access_token },
       });
       const profileJson: any = await profileRes.json();
-      if (!profileRes.ok || profileJson.error?.code !== "ok" || !profileJson.data?.user?.open_id) throw new Error("profile_fetch_failed");
+      if (!profileRes.ok || profileJson.error?.code !== "ok" || !profileJson.data?.user?.open_id) {
+        const apiCode = String(profileJson.error?.code ?? profileRes.status).replace(/[^a-zA-Z0-9_.-]/g, "").slice(0, 60);
+        throw new Error("profile_fetch_failed:" + apiCode);
+      }
       const u = profileJson.data.user;
       const { data: account, error: upErr } = await admin.from("tiktok_accounts").upsert({
         open_id: u.open_id, display_name: u.display_name || "TikTok User", avatar_url: u.avatar_url ?? null,
         profile_url: u.profile_deep_link ?? null, bio_description: u.bio_description ?? null,
         scope: token.scope ?? "", linked_by: st.user_id, updated_at: now,
       }, { onConflict: "open_id" }).select("id").single();
-      if (upErr || !account) throw new Error("account_save_failed");
+      if (upErr || !account) {
+        console.error("TikTok account save error:", upErr?.code ?? "no_account", upErr?.message ?? "");
+        throw new Error("account_save_failed:" + String(upErr?.code ?? "unknown").replace(/[^a-zA-Z0-9_.-]/g, "").slice(0, 40));
+      }
       const { error: secretErr } = await admin.from("tiktok_account_secrets").upsert({
         account_id: account.id, access_token_ciphertext: encrypt(token.access_token), refresh_token_ciphertext: encrypt(token.refresh_token),
         access_expires_at: new Date(Date.now() + token.expires_in * 1000).toISOString(),
         refresh_expires_at: new Date(Date.now() + token.refresh_expires_in * 1000).toISOString(), updated_at: now,
       }, { onConflict: "account_id" });
-      if (secretErr) throw new Error("secret_save_failed");
+      if (secretErr) {
+        console.error("TikTok secret save error:", secretErr.code ?? "unknown", secretErr.message ?? "");
+        throw new Error("secret_save_failed:" + String(secretErr.code ?? "unknown").replace(/[^a-zA-Z0-9_.-]/g, "").slice(0, 40));
+      }
       return resultPage(true, "تم ربط حساب TikTok بنجاح");
     } catch (error: any) {
       console.error("TikTok OAuth callback failed:", String(error?.message ?? error).slice(0, 100));
-      return resultPage(false, "تعذر إكمال الربط. راجع إعدادات TikTok وحاول مرة أخرى");
+      const diagnostic = String(error?.message ?? "unknown").replace(/[^a-zA-Z0-9_.:-]/g, "").slice(0, 100);
+      return resultPage(false, "فشل ربط TikTok في المرحلة: " + diagnostic);
     }
   } } },
 });
