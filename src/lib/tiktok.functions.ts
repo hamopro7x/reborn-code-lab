@@ -43,7 +43,7 @@ export const startTikTokLink = createServerFn({ method: "POST" }).middleware([re
   if (error) throw new Error("تعذر بدء الربط");
   setCookie("mgpro_tiktok_oauth", nonce, { httpOnly: true, secure: true, sameSite: "lax", path: "/api/public/tiktok-oauth", maxAge: 600 });
   const url = new URL("https://www.tiktok.com/v2/auth/authorize/");
-  url.search = new URLSearchParams({ client_key: clientKey, response_type: "code", scope: "user.info.basic,user.info.profile,user.info.stats,video.list", redirect_uri: REDIRECT(), state }).toString();
+  url.search = new URLSearchParams({ client_key: clientKey, response_type: "code", scope: "user.info.basic,user.info.profile,user.info.stats", redirect_uri: REDIRECT(), state }).toString();
   return { url: url.toString() };
 });
 
@@ -86,17 +86,18 @@ export const getTikTokAccountData = createServerFn({ method: "POST" }).middlewar
     const access = await tokenFor(account, secret, admin);
     const headers = { Authorization: "Bearer " + access };
     const granted = new Set(String(account.scope ?? "").split(/[\s,]+/).filter(Boolean));
-    if (!granted.has("video.list")) throw new Error("حساب TikTok لم يمنح صلاحية قراءة الفيديوهات؛ أعد الربط بعد تفعيل video.list");
     const fields = ["open_id", "avatar_url", "display_name"];
     if (granted.has("user.info.profile")) fields.push("profile_deep_link", "bio_description", "is_verified");
     if (granted.has("user.info.stats")) fields.push("follower_count", "following_count", "likes_count", "video_count");
-    const [profileRes, videosRes] = await Promise.all([
-      fetch(API + "/v2/user/info/?fields=" + fields.join(","), { headers }),
-      fetch(API + "/v2/video/list/?fields=id,title,video_description,duration,cover_image_url,embed_link,share_url,view_count,like_count,comment_count,share_count,create_time", { method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify({ max_count: 20 }) }),
-    ]);
-    const [profile, videos] = await Promise.all([profileRes.json(), videosRes.json()]) as any[];
+    const profileRes = await fetch(API + "/v2/user/info/?fields=" + fields.join(","), { headers });
+    const profile: any = await profileRes.json();
     if (!profileRes.ok || profile.error?.code !== "ok") throw new Error("تعذر تحميل ملف TikTok الشخصي");
-    if (!videosRes.ok || videos.error?.code !== "ok") throw new Error("تعذر تحميل فيديوهات TikTok");
+    let videos: any[] = [];
+    if (granted.has("video.list")) {
+      const videosRes = await fetch(API + "/v2/video/list/?fields=id,title,video_description,duration,cover_image_url,embed_link,share_url,view_count,like_count,comment_count,share_count,create_time", { method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify({ max_count: 20 }) });
+      const videosJson: any = await videosRes.json();
+      if (videosRes.ok && videosJson.error?.code === "ok") videos = videosJson.data?.videos ?? [];
+    }
     const u = profile.data.user;
     const accountPatch: Record<string, unknown> = { display_name: u.display_name, avatar_url: u.avatar_url, updated_at: new Date().toISOString() };
     if (granted.has("user.info.profile")) {
@@ -105,7 +106,7 @@ export const getTikTokAccountData = createServerFn({ method: "POST" }).middlewar
     }
     const { error: accountUpdateError } = await admin.from("tiktok_accounts").update(accountPatch).eq("id", data.id);
     if (accountUpdateError) throw new Error("تعذر حفظ بيانات حساب TikTok");
-    return { profile: u, videos: videos.data.videos ?? [] };
+    return { profile: u, videos, videosPermissionAvailable: granted.has("video.list") };
   });
 
 export const unlinkTikTokAccount = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
