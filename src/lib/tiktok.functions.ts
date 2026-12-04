@@ -14,6 +14,15 @@ async function roleOf(supabase: any, userId: string): Promise<Role> {
 async function db() { return (await import("@/integrations/supabase/client.server")).supabaseAdmin as any; }
 const REDIRECT = () => process.env.TIKTOK_REDIRECT_URI || "https://mag-pro1.com/api/public/tiktok-oauth/callback";
 const API = "https://open.tiktokapis.com";
+function tiktokCredentials() {
+  const sandbox = process.env.TIKTOK_ENV === "sandbox";
+  const clientKey = sandbox ? process.env.TIKTOK_SANDBOX_CLIENT_KEY : process.env.TIKTOK_CLIENT_KEY;
+  const clientSecret = sandbox ? process.env.TIKTOK_SANDBOX_CLIENT_SECRET : process.env.TIKTOK_CLIENT_SECRET;
+  if (!clientKey || !clientSecret) throw new Error(sandbox
+    ? "أكمل مفاتيح TikTok Sandbox على الخادم أولاً"
+    : "أكمل مفاتيح TikTok Production على الخادم أولاً");
+  return { clientKey, clientSecret };
+}
 
 export const tiktokMe = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   if (await roleOf(context.supabase, context.userId) !== "admin") throw new Error("هذا القسم للأدمن فقط");
@@ -22,8 +31,8 @@ export const tiktokMe = createServerFn({ method: "GET" }).middleware([requireSup
 
 export const startTikTokLink = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   if (await roleOf(context.supabase, context.userId) !== "admin") throw new Error("الربط للأدمن فقط");
-  const clientKey = process.env.TIKTOK_CLIENT_KEY;
-  if (!clientKey || !process.env.TIKTOK_CLIENT_SECRET || !process.env.TIKTOK_TOKEN_ENCRYPTION_KEY) throw new Error("أكمل إعداد أسرار TikTok على الخادم أولاً");
+  const { clientKey } = tiktokCredentials();
+  if (!process.env.TIKTOK_TOKEN_ENCRYPTION_KEY) throw new Error("أكمل إعداد مفتاح تشفير TikTok على الخادم أولاً");
   const { randomToken, hash } = await import("@/lib/tiktok/crypto.server");
   const { setCookie } = await import("@tanstack/react-start/server");
   const state = randomToken();
@@ -42,7 +51,8 @@ async function tokenFor(account: any, secret: any, admin: any) {
   const { decrypt, encrypt } = await import("@/lib/tiktok/crypto.server");
   if (Date.parse(secret.access_expires_at) > Date.now() + 60_000) return decrypt(secret.access_token_ciphertext);
   if (secret.refresh_expires_at && Date.parse(secret.refresh_expires_at) <= Date.now()) throw new Error("انتهت صلاحية ربط TikTok؛ أعد الربط");
-  const form = new URLSearchParams({ client_key: process.env.TIKTOK_CLIENT_KEY!, client_secret: process.env.TIKTOK_CLIENT_SECRET!, grant_type: "refresh_token", refresh_token: decrypt(secret.refresh_token_ciphertext) });
+  const { clientKey, clientSecret } = tiktokCredentials();
+  const form = new URLSearchParams({ client_key: clientKey, client_secret: clientSecret, grant_type: "refresh_token", refresh_token: decrypt(secret.refresh_token_ciphertext) });
   const response = await fetch(API + "/v2/oauth/token/", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: form });
   const json: any = await response.json();
   if (!response.ok || json.error?.code !== "ok") throw new Error("تعذر تجديد صلاحية TikTok");

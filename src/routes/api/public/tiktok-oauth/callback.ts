@@ -9,6 +9,13 @@ function resultPage(ok: boolean, message: string) {
   });
 }
 const redirectUri = () => process.env.TIKTOK_REDIRECT_URI || "https://mag-pro1.com/api/public/tiktok-oauth/callback";
+function tiktokCredentials() {
+  const sandbox = process.env.TIKTOK_ENV === "sandbox";
+  const clientKey = sandbox ? process.env.TIKTOK_SANDBOX_CLIENT_KEY : process.env.TIKTOK_CLIENT_KEY;
+  const clientSecret = sandbox ? process.env.TIKTOK_SANDBOX_CLIENT_SECRET : process.env.TIKTOK_CLIENT_SECRET;
+  if (!clientKey || !clientSecret) throw new Error(sandbox ? "missing_sandbox_credentials" : "missing_production_credentials");
+  return { clientKey, clientSecret };
+}
 export const Route = createFileRoute("/api/public/tiktok-oauth/callback")({
   server: { handlers: { GET: async ({ request }) => {
     const url = new URL(request.url);
@@ -31,9 +38,7 @@ export const Route = createFileRoute("/api/public/tiktok-oauth/callback")({
       if (!st) return resultPage(false, "انتهت صلاحية طلب الربط؛ ابدأ من جديد");
       const { data: roles } = await admin.from("user_roles").select("role").eq("user_id", st.user_id);
       if (!(roles ?? []).some((r: any) => r.role === "admin")) return resultPage(false, "غير مصرح بإكمال الربط");
-      const clientKey = process.env.TIKTOK_CLIENT_KEY;
-      const clientSecret = process.env.TIKTOK_CLIENT_SECRET;
-      if (!clientKey || !clientSecret) throw new Error("missing_credentials");
+      const { clientKey, clientSecret } = tiktokCredentials();
       const tokenRes = await fetch("https://open.tiktokapis.com/v2/oauth/token/", {
         method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body: new URLSearchParams({ client_key: clientKey, client_secret: clientSecret, code, grant_type: "authorization_code", redirect_uri: redirectUri() }),
