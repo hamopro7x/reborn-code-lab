@@ -104,7 +104,6 @@ export function P2PShiftLinkMenu({ ledgerId, onLinked }: { ledgerId: string; onL
           upsert: false,
         });
         if (stored.error) {
-          remaining.push(file);
           throw new Error(stored.error.message);
         }
         const saved = await supabase.from("work_p2p_order_images").insert({
