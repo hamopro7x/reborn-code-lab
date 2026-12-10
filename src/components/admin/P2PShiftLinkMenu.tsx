@@ -112,7 +112,6 @@ export function P2PShiftLinkMenu({ ledgerId, onLinked }: { ledgerId: string; onL
         });
         if (saved.error) {
           await supabase.storage.from("p2p-order-evidence").remove([objectPath]);
-          remaining.push(file);
           throw new Error(saved.error.message);
         }
         uploaded++;
