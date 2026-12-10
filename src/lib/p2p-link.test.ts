@@ -36,12 +36,17 @@ describe("additive P2P linking and employee picker hiding", () => {
     db = new PGlite();
     await db.exec(`
       CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
-      CREATE SCHEMA auth; CREATE SCHEMA private;
+      CREATE SCHEMA auth; CREATE SCHEMA private; CREATE SCHEMA storage;
       CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('test.uid',true),'')::uuid $$;
       CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE AS $$ SELECT CASE WHEN current_user='authenticated' THEN 'authenticated' ELSE 'service_role' END $$;
       CREATE FUNCTION private.is_staff(uid uuid) RETURNS boolean LANGUAGE sql IMMUTABLE AS $$ SELECT uid IN ('${actor}'::uuid,'${other}'::uuid,'${adminUser}'::uuid) $$;
       CREATE FUNCTION private.is_admin(uid uuid) RETURNS boolean LANGUAGE sql IMMUTABLE AS $$ SELECT uid='${adminUser}'::uuid $$;
-      GRANT USAGE ON SCHEMA auth,private TO authenticated,service_role;
+      CREATE FUNCTION storage.foldername(name text) RETURNS text[] LANGUAGE sql IMMUTABLE AS $ SELECT ARRAY[split_part(name,'/',1),split_part(name,'/',2)] $;
+      GRANT USAGE ON SCHEMA auth,private,storage TO authenticated,service_role;
+      CREATE TABLE storage.buckets(id text PRIMARY KEY,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
+      CREATE TABLE storage.objects(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),bucket_id text,name text);
+      ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
+      GRANT SELECT,INSERT,DELETE ON storage.objects TO authenticated;
       CREATE TABLE work_shifts(id uuid PRIMARY KEY,user_id uuid,started_at timestamptz NOT NULL,ended_at timestamptz,ended_reason text,link_group text,archived_at timestamptz);
       CREATE TABLE bybit_ledger(id uuid PRIMARY KEY,kind text,occurred_at timestamptz,amount numeric DEFAULT 20,detail jsonb DEFAULT '{"provider":"unchanged"}');
       CREATE TABLE work_txn_assignments(id uuid DEFAULT gen_random_uuid() PRIMARY KEY,ledger_id uuid UNIQUE REFERENCES bybit_ledger(id),shift_id uuid REFERENCES work_shifts(id) ON DELETE SET NULL,
@@ -52,7 +57,7 @@ describe("additive P2P linking and employee picker hiding", () => {
   });
   afterAll(async () => { await db.close(); });
   beforeEach(async () => {
-    await db.exec("TRUNCATE work_p2p_audit,work_p2p_hidden_shifts,work_p2p_shift_links,work_txn_assignments,bybit_ledger,work_shifts CASCADE;");
+    await db.exec("TRUNCATE work_p2p_audit,work_p2p_order_images,work_p2p_hidden_shifts,work_p2p_shift_links,work_txn_assignments,bybit_ledger,work_shifts,storage.objects CASCADE;");
     await db.query(`INSERT INTO work_shifts(id,user_id,started_at,ended_at,ended_reason,link_group) VALUES
       ($1,$4,'2026-11-12 10:00Z','2026-11-12 11:00Z','p2p_used','existing-group'),
       ($2,$4,'2026-11-13 10:00Z',NULL,NULL,'existing-group'),
@@ -126,6 +131,35 @@ describe("additive P2P linking and employee picker hiding", () => {
     expect((await db.query("SELECT * FROM bybit_ledger ORDER BY id")).rows).toEqual(ledger);
     expect((await asUser(adminUser,"SELECT * FROM work_p2p_effective_links")).length).toBe(2);
   });
+
+  it("stores several photos against the exact P2P order and scopes them to the owner/admin", async () => {
+    await link(orderA, [old]);
+    const pathA = `${orderA}/${actor}/photo-a.jpg`;
+    const pathB = `${orderA}/${actor}/photo-b.png`;
+    await db.query("INSERT INTO storage.objects(bucket_id,name) VALUES('p2p-order-evidence',$1),('p2p-order-evidence',$2)", [pathA, pathB]);
+    await asUser(actor, `INSERT INTO work_p2p_order_images(id,ledger_id,user_id,object_path,file_name,content_type,byte_size)
+      VALUES(gen_random_uuid(),'${orderA}','${actor}','${pathA}','a.jpg','image/jpeg',123),
+            (gen_random_uuid(),'${orderA}','${actor}','${pathB}','b.png','image/png',456)`);
+    expect((await asUser<{ledger_id:string}>(actor, "SELECT ledger_id FROM work_p2p_order_images ORDER BY object_path")).map((row)=>row.ledger_id)).toEqual([orderA,orderA]);
+    expect(await asUser(other, "SELECT id FROM work_p2p_order_images")).toEqual([]);
+    expect((await asUser(adminUser, "SELECT id FROM work_p2p_order_images")).length).toBe(2);
+  });
+
+  it("rejects photos for an order the employee has not linked", async () => {
+    const objectPath = `${orderB}/${actor}/unlinked.jpg`;
+    await db.query("INSERT INTO storage.objects(bucket_id,name) VALUES('p2p-order-evidence',$1)", [objectPath]);
+    await expect(asUser(actor, `INSERT INTO work_p2p_order_images(ledger_id,user_id,object_path,file_name,content_type,byte_size)
+      VALUES('${orderB}','${actor}','${objectPath}','unlinked.jpg','image/jpeg',123)`)).rejects.toThrow();
+  });
+
+  it("storage upload requires a link owned by the authenticated employee", async () => {
+    await link(orderA,[old]);
+    const ownedPath = `${orderA}/${actor}/owned.jpg`;
+    const foreignPath = `${orderA}/${other}/foreign.jpg`;
+    await asUser(actor, `INSERT INTO storage.objects(bucket_id,name) VALUES('p2p-order-evidence','${ownedPath}')`);
+    await expect(asUser(other, `INSERT INTO storage.objects(bucket_id,name) VALUES('p2p-order-evidence','${foreignPath}')`)).rejects.toThrow();
+  });
+
   it("does not invent old links based on colour groups",async()=>{
     await db.query("INSERT INTO work_txn_assignments(ledger_id,shift_id,user_id,kind) VALUES($1,$2,$3,'p2p_buy')",[orderA,old,actor]);
     expect((await db.query("SELECT shift_id FROM work_p2p_effective_links")).rows).toEqual([{shift_id:old}]);
