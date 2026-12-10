@@ -213,10 +213,24 @@ CREATE POLICY p2p_order_evidence_read ON storage.objects FOR SELECT TO authentic
     bucket_id = 'p2p-order-evidence'
     AND (
       private.is_admin(auth.uid())
-      OR EXISTS (
-        SELECT 1 FROM public.work_p2p_order_images i
-        WHERE i.object_path = storage.objects.name AND i.user_id = auth.uid()
+      OR (
+        (storage.foldername(name))[2] = auth.uid()::text
+        AND EXISTS (
+          SELECT 1 FROM public.work_p2p_effective_links l
+          WHERE l.ledger_id::text = (storage.foldername(name))[1]
+            AND l.user_id = auth.uid()
+        )
       )
+    )
+  );
+CREATE POLICY p2p_order_evidence_delete ON storage.objects FOR DELETE TO authenticated
+  USING (
+    bucket_id = 'p2p-order-evidence'
+    AND (storage.foldername(name))[2] = auth.uid()::text
+    AND EXISTS (
+      SELECT 1 FROM public.work_p2p_effective_links l
+      WHERE l.ledger_id::text = (storage.foldername(name))[1]
+        AND l.user_id = auth.uid()
     )
   );
 
