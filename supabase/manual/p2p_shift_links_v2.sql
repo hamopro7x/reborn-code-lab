@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS public.work_p2p_shift_links (
 GRANT SELECT ON public.work_p2p_shift_links TO authenticated;
 GRANT ALL ON public.work_p2p_shift_links TO service_role;
 ALTER TABLE public.work_p2p_shift_links ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS p2p_links_read ON public.work_p2p_shift_links;
 CREATE POLICY p2p_links_read ON public.work_p2p_shift_links FOR SELECT TO authenticated
   USING (user_id = auth.uid() OR private.is_admin(auth.uid()));
 CREATE INDEX IF NOT EXISTS work_p2p_links_user ON public.work_p2p_shift_links(user_id, linked_at DESC);
@@ -31,6 +32,7 @@ CREATE TABLE IF NOT EXISTS public.work_p2p_hidden_shifts (
 GRANT SELECT ON public.work_p2p_hidden_shifts TO authenticated;
 GRANT ALL ON public.work_p2p_hidden_shifts TO service_role;
 ALTER TABLE public.work_p2p_hidden_shifts ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS p2p_hidden_read ON public.work_p2p_hidden_shifts;
 CREATE POLICY p2p_hidden_read ON public.work_p2p_hidden_shifts FOR SELECT TO authenticated
   USING (user_id = auth.uid() OR private.is_admin(auth.uid()));
 
@@ -46,6 +48,7 @@ CREATE TABLE IF NOT EXISTS public.work_p2p_audit (
 GRANT SELECT ON public.work_p2p_audit TO authenticated;
 GRANT SELECT, INSERT ON public.work_p2p_audit TO service_role;
 ALTER TABLE public.work_p2p_audit ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS p2p_audit_read ON public.work_p2p_audit;
 CREATE POLICY p2p_audit_read ON public.work_p2p_audit FOR SELECT TO authenticated
   USING (actor_id = auth.uid() OR private.is_admin(auth.uid()));
 CREATE INDEX IF NOT EXISTS work_p2p_audit_actor ON public.work_p2p_audit(actor_id, created_at DESC);
@@ -175,8 +178,10 @@ CREATE INDEX IF NOT EXISTS work_p2p_order_images_ledger ON public.work_p2p_order
 GRANT SELECT, INSERT ON public.work_p2p_order_images TO authenticated;
 GRANT ALL ON public.work_p2p_order_images TO service_role;
 ALTER TABLE public.work_p2p_order_images ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS p2p_order_images_read ON public.work_p2p_order_images;
 CREATE POLICY p2p_order_images_read ON public.work_p2p_order_images FOR SELECT TO authenticated
   USING (user_id = auth.uid() OR private.is_admin(auth.uid()));
+DROP POLICY IF EXISTS p2p_order_images_insert ON public.work_p2p_order_images;
 CREATE POLICY p2p_order_images_insert ON public.work_p2p_order_images FOR INSERT TO authenticated
   WITH CHECK (
     user_id = auth.uid()
@@ -198,6 +203,7 @@ ON CONFLICT (id) DO UPDATE SET
   file_size_limit = 8388608,
   allowed_mime_types = ARRAY['image/jpeg','image/png','image/webp'];
 
+DROP POLICY IF EXISTS p2p_order_evidence_upload ON storage.objects;
 CREATE POLICY p2p_order_evidence_upload ON storage.objects FOR INSERT TO authenticated
   WITH CHECK (
     bucket_id = 'p2p-order-evidence'
@@ -208,6 +214,7 @@ CREATE POLICY p2p_order_evidence_upload ON storage.objects FOR INSERT TO authent
         AND l.user_id = auth.uid()
     )
   );
+DROP POLICY IF EXISTS p2p_order_evidence_read ON storage.objects;
 CREATE POLICY p2p_order_evidence_read ON storage.objects FOR SELECT TO authenticated
   USING (
     bucket_id = 'p2p-order-evidence'
@@ -223,6 +230,7 @@ CREATE POLICY p2p_order_evidence_read ON storage.objects FOR SELECT TO authentic
       )
     )
   );
+DROP POLICY IF EXISTS p2p_order_evidence_delete ON storage.objects;
 CREATE POLICY p2p_order_evidence_delete ON storage.objects FOR DELETE TO authenticated
   USING (
     bucket_id = 'p2p-order-evidence'
