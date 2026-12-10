@@ -92,13 +92,12 @@ export function P2PShiftLinkMenu({ ledgerId, onLinked }: { ledgerId: string; onL
     setUploadingPhotos(true);
     let uploaded = 0;
     try {
-      const remaining: File[] = [];
+      const { data: authData } = await supabase.auth.getUser();
+      const userId = authData.user?.id;
+      if (!userId) throw new Error("انتهت جلسة الموظف — سجّل الدخول مرة أخرى");
       for (const file of evidenceFiles) {
         const id = crypto.randomUUID();
         const ext = file.type === "image/jpeg" ? "jpg" : file.type === "image/png" ? "png" : "webp";
-        const path = `${ledgerId}/${(await supabase.auth.getUser()).data.user?.id}/${id}.${ext}`;
-        const userId = (await supabase.auth.getUser()).data.user?.id;
-        if (!userId) throw new Error("انتهت جلسة الموظف — سجّل الدخول مرة أخرى");
         const objectPath = `${ledgerId}/${userId}/${id}.${ext}`;
         const stored = await supabase.storage.from("p2p-order-evidence").upload(objectPath, file, {
           contentType: file.type,
