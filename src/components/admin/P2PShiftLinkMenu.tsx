@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { EyeOff, ImagePlus, Loader2, X, CheckCircle2 } from "lucide-react";
@@ -21,9 +21,11 @@ export function P2PShiftLinkMenu({ ledgerId, onLinked }: { ledgerId: string; onL
   const [photosOpen, setPhotosOpen] = useState(false);
   type EvidenceItem = { id: string; file: File; url: string; objectPath?: string; status: "uploading" | "uploaded" | "error" | "deleting"; error?: string; recordDeleted?: boolean };
   const [evidenceItems, setEvidenceItems] = useState<EvidenceItem[]>([]);
+  const evidenceItemsRef = useRef<EvidenceItem[]>([]);
   const [photosSaved, setPhotosSaved] = useState(false);
   const [uploadingPhotos, setUploadingPhotos] = useState(false);
-  useEffect(() => () => evidenceItems.forEach((item) => URL.revokeObjectURL(item.url)), [evidenceItems]);
+  useEffect(() => { evidenceItemsRef.current = evidenceItems; }, [evidenceItems]);
+  useEffect(() => () => evidenceItemsRef.current.forEach((item) => URL.revokeObjectURL(item.url)), []);
   const mine = useQuery({
     queryKey: ["work-my-shifts-link", false],
     queryFn: () => getShifts({ data: {} }),
@@ -122,7 +124,7 @@ export function P2PShiftLinkMenu({ ledgerId, onLinked }: { ledgerId: string; onL
         const ext = file.type === "image/jpeg" ? "jpg" : file.type === "image/png" ? "png" : "webp";
         const objectPath = `${ledgerId}/${userId}/${id}.${ext}`;
         const url = URL.createObjectURL(file);
-        const item: EvidenceItem = { id, file, url, status: "uploading" };
+        const item: EvidenceItem = { id, file, url, objectPath, status: "uploading" };
         setEvidenceItems((previous) => [...previous, item]);
 
         try {
@@ -264,7 +266,7 @@ export function P2PShiftLinkMenu({ ledgerId, onLinked }: { ledgerId: string; onL
                     {busy && <Loader2 className="ml-2 size-4 animate-spin" />}
                     تأكيد الربط ({selected.size})
                   </Button>
-                  <Button variant="outline" size="sm" className="w-full" disabled={uploadingPhotos || busy} onClick={() => { setEvidenceItems([]); setPhotosSaved(true); }}>
+                  <Button variant="outline" size="sm" className="w-full" disabled={uploadingPhotos || busy || evidenceItems.length > 0} onClick={() => setPhotosSaved(true)}>
                     متابعة بدون صور
                   </Button>
                 </div>
