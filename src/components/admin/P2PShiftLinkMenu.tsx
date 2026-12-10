@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { EyeOff, ImagePlus, Loader2, X, ArrowRight, CheckCircle2 } from "lucide-react";
+import { EyeOff, ImagePlus, Loader2, X, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
 import { getMyShiftsForLink, linkP2POrder, setMyP2PShiftHidden } from "@/lib/work.functions";
 import { Button } from "@/components/ui/button";
@@ -48,10 +48,7 @@ export function P2PShiftLinkMenu({ ledgerId, onLinked }: { ledgerId: string; onL
       else next.delete(shiftId);
       return next;
     });
-    if (checked) {
-      setOpen(false);
-      setPhotosOpen(true);
-    }
+
   };
 
   const saveVisibility = async (shiftId: string) => {
@@ -164,7 +161,7 @@ export function P2PShiftLinkMenu({ ledgerId, onLinked }: { ledgerId: string; onL
         <PopoverTrigger asChild>
           <Button variant="outline" size="sm" onClick={() => openPicker(true)}>ربط</Button>
         </PopoverTrigger>
-        <PopoverContent dir="rtl" className="w-[420px] max-w-[92vw] p-0" align="center">
+        <PopoverContent dir="rtl" side="left" align="start" sideOffset={10} className="w-[420px] max-w-[92vw] p-0">
           <div className="data-table-head px-3 py-2 text-center text-xs font-bold">شفتات {mine.data?.name ?? "الموظف"}</div>
           <div className="max-h-72 overflow-y-auto">
             {mine.isPending ? <Loader2 className="mx-auto my-4 size-4 animate-spin" /> : mine.isError ? (
@@ -184,7 +181,7 @@ export function P2PShiftLinkMenu({ ledgerId, onLinked }: { ledgerId: string; onL
             ) : <p className="py-4 text-center text-xs text-muted-foreground">لا توجد شفتات</p>}
           </div>
           <div className="border-t border-border p-2 text-center">
-            <Button size="sm" disabled={!selected.size || mine.isError} onClick={() => { setOpen(false); setPhotosOpen(true); }}>التالي: صور الأوردر ({selected.size})</Button>
+            <Button size="sm" disabled={!selected.size || mine.isError} onClick={() => { setOpen(false); setPhotosOpen(true); }}>التالي: رفع الصور ({selected.size})</Button>
           </div>
         </PopoverContent>
       </Popover>
@@ -248,7 +245,7 @@ export function P2PShiftLinkMenu({ ledgerId, onLinked }: { ledgerId: string; onL
                 </Button>
               )}
               {!photosSaved && <Button variant="outline" className="w-full" disabled={uploadingPhotos || busy} onClick={() => setPhotosSaved(true)}>متابعة بدون صور</Button>}
-              <Button variant="ghost" className="w-full" disabled={uploadingPhotos || busy} onClick={() => openPicker(false)}><ArrowRight className="ml-2 size-4" />رجوع لاختيار الشفتات</Button>
+              <Button variant="ghost" className="w-full" disabled={uploadingPhotos || busy} onClick={() => openPicker(false)}>العودة لاختيار الشفتات</Button>
             </div>
           </aside>
         </div>
