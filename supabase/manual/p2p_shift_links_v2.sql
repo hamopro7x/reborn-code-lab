@@ -186,8 +186,9 @@ CREATE POLICY p2p_order_images_insert ON public.work_p2p_order_images FOR INSERT
   WITH CHECK (
     user_id = auth.uid()
     AND EXISTS (
-      SELECT 1 FROM public.work_p2p_effective_links l
-      WHERE l.ledger_id = work_p2p_order_images.ledger_id AND l.user_id = auth.uid()
+      SELECT 1 FROM public.bybit_ledger b
+      WHERE b.id = work_p2p_order_images.ledger_id
+        AND b.kind IN ('p2p_buy', 'p2p_sell')
     )
     AND EXISTS (
       SELECT 1 FROM storage.objects o
@@ -209,9 +210,9 @@ CREATE POLICY p2p_order_evidence_upload ON storage.objects FOR INSERT TO authent
     bucket_id = 'p2p-order-evidence'
     AND (storage.foldername(name))[2] = auth.uid()::text
     AND EXISTS (
-      SELECT 1 FROM public.work_p2p_effective_links l
-      WHERE l.ledger_id::text = (storage.foldername(name))[1]
-        AND l.user_id = auth.uid()
+      SELECT 1 FROM public.bybit_ledger b
+      WHERE b.id::text = (storage.foldername(name))[1]
+        AND b.kind IN ('p2p_buy', 'p2p_sell')
     )
   );
 DROP POLICY IF EXISTS p2p_order_evidence_read ON storage.objects;
@@ -223,9 +224,9 @@ CREATE POLICY p2p_order_evidence_read ON storage.objects FOR SELECT TO authentic
       OR (
         (storage.foldername(name))[2] = auth.uid()::text
         AND EXISTS (
-          SELECT 1 FROM public.work_p2p_effective_links l
-          WHERE l.ledger_id::text = (storage.foldername(name))[1]
-            AND l.user_id = auth.uid()
+          SELECT 1 FROM public.bybit_ledger b
+          WHERE b.id::text = (storage.foldername(name))[1]
+            AND b.kind IN ('p2p_buy', 'p2p_sell')
         )
       )
     )
@@ -236,9 +237,9 @@ CREATE POLICY p2p_order_evidence_delete ON storage.objects FOR DELETE TO authent
     bucket_id = 'p2p-order-evidence'
     AND (storage.foldername(name))[2] = auth.uid()::text
     AND EXISTS (
-      SELECT 1 FROM public.work_p2p_effective_links l
-      WHERE l.ledger_id::text = (storage.foldername(name))[1]
-        AND l.user_id = auth.uid()
+      SELECT 1 FROM public.bybit_ledger b
+      WHERE b.id::text = (storage.foldername(name))[1]
+        AND b.kind IN ('p2p_buy', 'p2p_sell')
     )
   );
 

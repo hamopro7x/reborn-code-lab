@@ -5,6 +5,7 @@ on:
     branches:
       - feature/p2p-shift-order-groups
       - feature/p2p-order-photos
+      - fix/p2p-photos-before-link
   pull_request:
     branches:
       - main
@@ -17,6 +18,7 @@ on:
       - "src/lib/p2p-reads.test.ts"
       - "src/lib/p2p-link.test.ts"
       - "supabase/manual/p2p_shift_links_v2.sql"
+      - "supabase/migrations/20261210100000_p2p_evidence_before_link.sql"
       - ".github/workflows/p2p-shift-order-groups.yml"
 
 jobs:
