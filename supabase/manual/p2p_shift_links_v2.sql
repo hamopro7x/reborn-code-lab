@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS public.work_p2p_shift_links (
 GRANT SELECT ON public.work_p2p_shift_links TO authenticated;
 GRANT ALL ON public.work_p2p_shift_links TO service_role;
 ALTER TABLE public.work_p2p_shift_links ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS p2p_links_read ON public.work_p2p_shift_links;
 CREATE POLICY p2p_links_read ON public.work_p2p_shift_links FOR SELECT TO authenticated
   USING (user_id = auth.uid() OR private.is_admin(auth.uid()));
 CREATE INDEX IF NOT EXISTS work_p2p_links_user ON public.work_p2p_shift_links(user_id, linked_at DESC);
@@ -31,6 +32,7 @@ CREATE TABLE IF NOT EXISTS public.work_p2p_hidden_shifts (
 GRANT SELECT ON public.work_p2p_hidden_shifts TO authenticated;
 GRANT ALL ON public.work_p2p_hidden_shifts TO service_role;
 ALTER TABLE public.work_p2p_hidden_shifts ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS p2p_hidden_read ON public.work_p2p_hidden_shifts;
 CREATE POLICY p2p_hidden_read ON public.work_p2p_hidden_shifts FOR SELECT TO authenticated
   USING (user_id = auth.uid() OR private.is_admin(auth.uid()));
 
@@ -46,6 +48,7 @@ CREATE TABLE IF NOT EXISTS public.work_p2p_audit (
 GRANT SELECT ON public.work_p2p_audit TO authenticated;
 GRANT SELECT, INSERT ON public.work_p2p_audit TO service_role;
 ALTER TABLE public.work_p2p_audit ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS p2p_audit_read ON public.work_p2p_audit;
 CREATE POLICY p2p_audit_read ON public.work_p2p_audit FOR SELECT TO authenticated
   USING (actor_id = auth.uid() OR private.is_admin(auth.uid()));
 CREATE INDEX IF NOT EXISTS work_p2p_audit_actor ON public.work_p2p_audit(actor_id, created_at DESC);
@@ -159,4 +162,84 @@ DO $block$ BEGIN
     ALTER PUBLICATION supabase_realtime ADD TABLE public.work_p2p_shift_links;
   END IF;
 END $block$;
+
+-- Per-order photo evidence. Each ledger order owns its own independent photo set.
+CREATE TABLE IF NOT EXISTS public.work_p2p_order_images (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  ledger_id uuid NOT NULL REFERENCES public.bybit_ledger(id) ON DELETE RESTRICT,
+  user_id uuid NOT NULL,
+  object_path text NOT NULL UNIQUE,
+  file_name text NOT NULL,
+  content_type text NOT NULL CHECK (content_type IN ('image/jpeg','image/png','image/webp')),
+  byte_size bigint NOT NULL CHECK (byte_size > 0 AND byte_size <= 8388608),
+  uploaded_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS work_p2p_order_images_ledger ON public.work_p2p_order_images(ledger_id, uploaded_at);
+GRANT SELECT, INSERT ON public.work_p2p_order_images TO authenticated;
+GRANT ALL ON public.work_p2p_order_images TO service_role;
+ALTER TABLE public.work_p2p_order_images ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS p2p_order_images_read ON public.work_p2p_order_images;
+CREATE POLICY p2p_order_images_read ON public.work_p2p_order_images FOR SELECT TO authenticated
+  USING (user_id = auth.uid() OR private.is_admin(auth.uid()));
+DROP POLICY IF EXISTS p2p_order_images_insert ON public.work_p2p_order_images;
+CREATE POLICY p2p_order_images_insert ON public.work_p2p_order_images FOR INSERT TO authenticated
+  WITH CHECK (
+    user_id = auth.uid()
+    AND EXISTS (
+      SELECT 1 FROM public.work_p2p_effective_links l
+      WHERE l.ledger_id = work_p2p_order_images.ledger_id AND l.user_id = auth.uid()
+    )
+    AND EXISTS (
+      SELECT 1 FROM storage.objects o
+      WHERE o.bucket_id = 'p2p-order-evidence' AND o.name = work_p2p_order_images.object_path
+    )
+  );
+
+INSERT INTO storage.buckets(id, name, public, file_size_limit, allowed_mime_types)
+VALUES ('p2p-order-evidence', 'p2p-order-evidence', false, 8388608,
+  ARRAY['image/jpeg','image/png','image/webp'])
+ON CONFLICT (id) DO UPDATE SET
+  public = false,
+  file_size_limit = 8388608,
+  allowed_mime_types = ARRAY['image/jpeg','image/png','image/webp'];
+
+DROP POLICY IF EXISTS p2p_order_evidence_upload ON storage.objects;
+CREATE POLICY p2p_order_evidence_upload ON storage.objects FOR INSERT TO authenticated
+  WITH CHECK (
+    bucket_id = 'p2p-order-evidence'
+    AND (storage.foldername(name))[2] = auth.uid()::text
+    AND EXISTS (
+      SELECT 1 FROM public.work_p2p_effective_links l
+      WHERE l.ledger_id::text = (storage.foldername(name))[1]
+        AND l.user_id = auth.uid()
+    )
+  );
+DROP POLICY IF EXISTS p2p_order_evidence_read ON storage.objects;
+CREATE POLICY p2p_order_evidence_read ON storage.objects FOR SELECT TO authenticated
+  USING (
+    bucket_id = 'p2p-order-evidence'
+    AND (
+      private.is_admin(auth.uid())
+      OR (
+        (storage.foldername(name))[2] = auth.uid()::text
+        AND EXISTS (
+          SELECT 1 FROM public.work_p2p_effective_links l
+          WHERE l.ledger_id::text = (storage.foldername(name))[1]
+            AND l.user_id = auth.uid()
+        )
+      )
+    )
+  );
+DROP POLICY IF EXISTS p2p_order_evidence_delete ON storage.objects;
+CREATE POLICY p2p_order_evidence_delete ON storage.objects FOR DELETE TO authenticated
+  USING (
+    bucket_id = 'p2p-order-evidence'
+    AND (storage.foldername(name))[2] = auth.uid()::text
+    AND EXISTS (
+      SELECT 1 FROM public.work_p2p_effective_links l
+      WHERE l.ledger_id::text = (storage.foldername(name))[1]
+        AND l.user_id = auth.uid()
+    )
+  );
+
 COMMIT;

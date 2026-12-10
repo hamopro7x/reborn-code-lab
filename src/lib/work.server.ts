@@ -374,6 +374,34 @@ export async function completedP2P(limit = 200, viewerId?: string, isAdmin = fal
   const links = allLinks.filter((l) => isAdmin || l.user_id === viewerId);
   const linkNames = await namesFor(db, links.map((l) => l.user_id));
 
+  // Photos are keyed by the exact ledger order, never by shift or colour group.
+  // Only admins receive signed URLs for the admin P2P table.
+  const imagesByLedger = new Map<string, Array<{ id: string; url: string; name: string; uploadedAt: string }>>();
+  if (isAdmin && data.length) {
+    const { data: imageRows, error: imageError } = await db
+      .from("work_p2p_order_images")
+      .select("id,ledger_id,object_path,file_name,uploaded_at")
+      .in("ledger_id", data.map((row) => String(row.id)))
+      .order("uploaded_at", { ascending: true });
+    if (imageError && !["42P01", "PGRST205"].includes(imageError.code ?? "")) {
+      throw new Error("تعذر تحميل صور طلبات P2P.");
+    }
+    for (const image of imageRows ?? []) {
+      const { data: signed, error: signedError } = await db.storage
+        .from("p2p-order-evidence")
+        .createSignedUrl(String(image.object_path), 60 * 60 * 24);
+      if (signedError || !signed?.signedUrl) continue;
+      const bucket = imagesByLedger.get(String(image.ledger_id)) ?? [];
+      bucket.push({
+        id: String(image.id),
+        url: signed.signedUrl,
+        name: String(image.file_name ?? "صورة"),
+        uploadedAt: String(image.uploaded_at ?? ""),
+      });
+      imagesByLedger.set(String(image.ledger_id), bucket);
+    }
+  }
+
   const accounts = await accountNames(db);
   return data.map((r: any) => ({
       ledgerId: r.id as string,
@@ -386,6 +414,7 @@ export async function completedP2P(limit = 200, viewerId?: string, isAdmin = fal
       time: new Date(r.occurred_at).getTime(),
       accountName: accounts.get(r.account_id) ?? "—",
       detail: (r.detail ?? {}) as Record<string, string | number | boolean | null>,
+      orderImages: imagesByLedger.get(String(r.id)) ?? [],
       relatedShifts: links.filter((l) => l.ledger_id === r.id).map((l) => ({
         shiftId: l.shift_id, userId: l.user_id, name: linkNames.get(l.user_id) ?? "موظف",
         startedAt: l.started_at ? new Date(l.started_at).getTime() : null,
@@ -1526,6 +1555,32 @@ async function p2pByAssignment(where: { shiftId?: string; userId?: string }, vie
     data.push(...(result.data ?? []));
   }
 
+  const orderImages = new Map<string, Array<{ id: string; url: string; name: string; uploadedAt: string }>>();
+  if (!viewerId && data.length) {
+    const { data: imageRows, error: imageError } = await db
+      .from("work_p2p_order_images")
+      .select("id,ledger_id,object_path,file_name,uploaded_at")
+      .in("ledger_id", [...new Set(data.map((row) => String(row.id)))])
+      .order("uploaded_at", { ascending: true });
+    if (imageError && !["42P01", "PGRST205"].includes(imageError.code ?? "")) {
+      throw new Error("تعذر تحميل صور طلبات P2P.");
+    }
+    for (const image of imageRows ?? []) {
+      const { data: signed, error: signedError } = await db.storage
+        .from("p2p-order-evidence")
+        .createSignedUrl(String(image.object_path), 60 * 60 * 24);
+      if (signedError || !signed?.signedUrl) continue;
+      const bucket = orderImages.get(String(image.ledger_id)) ?? [];
+      bucket.push({
+        id: String(image.id),
+        url: signed.signedUrl,
+        name: String(image.file_name ?? "صورة"),
+        uploadedAt: String(image.uploaded_at ?? ""),
+      });
+      orderImages.set(String(image.ledger_id), bucket);
+    }
+  }
+
   const accounts = await accountNames(db);
   const seen = new Set<string>();
   const out: any[] = [];
@@ -1545,6 +1600,7 @@ async function p2pByAssignment(where: { shiftId?: string; userId?: string }, vie
       time: r.occurred_at ? new Date(r.occurred_at).getTime() : 0,
       accountName: accounts.get(r.account_id) ?? "—",
       detail: (r.detail ?? {}) as Record<string, string | number | boolean | null>,
+      orderImages: orderImages.get(id) ?? [],
       relatedShifts: allLinks.filter((l) => l.ledger_id === id).map((l) => ({
         shiftId: l.shift_id, userId: l.user_id, name: names.get(l.user_id) ?? "موظف",
         startedAt: l.started_at ? new Date(l.started_at).getTime() : null,
