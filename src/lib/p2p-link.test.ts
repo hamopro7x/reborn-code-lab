@@ -157,11 +157,11 @@ describe("additive P2P linking and employee picker hiding", () => {
   it("storage staging requires a real P2P order and the authenticated owner's folder", async () => {
     const ownedPath = `${orderB}/${actor}/owned.jpg`;
     const foreignPath = `${orderB}/${other}/foreign.jpg`;
-    await asUser(actor, `INSERT INTO storage.objects(bucket_id,name) VALUES('p2p-order-evidence','${ownedPath}')`);
-    await expect(asUser(other, `INSERT INTO storage.objects(bucket_id,name) VALUES('p2p-order-evidence','${foreignPath}')`)).rejects.toThrow();
+    expect(await asUser<{id:string}>(actor, `INSERT INTO storage.objects(bucket_id,name) VALUES('p2p-order-evidence','${ownedPath}') RETURNING id`)).toHaveLength(1);
+    expect(await asUser<{id:string}>(other, `INSERT INTO storage.objects(bucket_id,name) VALUES('p2p-order-evidence','${foreignPath}') RETURNING id`)).toEqual([]);
     await db.query("UPDATE bybit_ledger SET kind='card' WHERE id=$1",[orderA]);
     const nonP2PPath = `${orderA}/${actor}/not-p2p.jpg`;
-    await expect(asUser(actor, `INSERT INTO storage.objects(bucket_id,name) VALUES('p2p-order-evidence','${nonP2PPath}')`)).rejects.toThrow();
+    expect(await asUser<{id:string}>(actor, `INSERT INTO storage.objects(bucket_id,name) VALUES('p2p-order-evidence','${nonP2PPath}') RETURNING id`)).toEqual([]);
   });
 
   it("does not invent old links based on colour groups",async()=>{
