@@ -3,6 +3,8 @@ name: Deploy to Fly
 # Runs only when deploy.ps1 pushes a deploy-* tag (or manually), never on every edit.
 on:
   push:
+    branches:
+      - main
     tags:
       - "deploy-*"
   workflow_dispatch:
