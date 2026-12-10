@@ -46,9 +46,9 @@ export function P2PShiftLinkMenu({ ledgerId, onLinked }: { ledgerId: string; onL
       const next = new Set(previous);
       if (checked) next.add(shiftId);
       else next.delete(shiftId);
+      setPhotosOpen(next.size > 0);
       return next;
     });
-
   };
 
   const saveVisibility = async (shiftId: string) => {
@@ -161,89 +161,87 @@ export function P2PShiftLinkMenu({ ledgerId, onLinked }: { ledgerId: string; onL
         <PopoverTrigger asChild>
           <Button variant="outline" size="sm" onClick={() => openPicker(true)}>ربط</Button>
         </PopoverTrigger>
-        <PopoverContent dir="rtl" side="left" align="start" sideOffset={10} className="w-[420px] max-w-[92vw] p-0">
-          <div className="data-table-head px-3 py-2 text-center text-xs font-bold">شفتات {mine.data?.name ?? "الموظف"}</div>
-          <div className="max-h-72 overflow-y-auto">
-            {mine.isPending ? <Loader2 className="mx-auto my-4 size-4 animate-spin" /> : mine.isError ? (
-              <div className="p-3 text-xs text-destructive" role="alert">{mine.error.message}<Button size="sm" variant="ghost" onClick={() => void mine.refetch()}>إعادة المحاولة</Button></div>
-            ) : mine.data.shifts.length ? (
-              <table className="data-table w-full text-right text-xs">
-                <thead><tr><th className="w-8">✓</th><th>الحالة</th><th>الشفت</th><th>الإجراء</th></tr></thead>
-                <tbody>{mine.data.shifts.map((shift) => (
-                  <tr key={shift.id}>
-                    <td className="p-2"><Checkbox aria-label={`اختيار شفت ${formatDateTime(shift.startedAt)}`} checked={selected.has(shift.id)} disabled={busy || (!selected.has(shift.id) && selected.size >= 100)} onCheckedChange={(checked) => chooseShift(shift.id, checked === true)} /></td>
-                    <td className="p-2">{shift.endedAt ? "منتهي" : "مفتوح"}</td>
-                    <td className="p-2 text-xs tabular-nums">{formatDateTime(shift.startedAt)}</td>
-                    <td className="p-2"><Button size="sm" variant="ghost" disabled={busy} onClick={() => void saveVisibility(shift.id)}><EyeOff />إخفاء</Button></td>
-                  </tr>
-                ))}</tbody>
-              </table>
-            ) : <p className="py-4 text-center text-xs text-muted-foreground">لا توجد شفتات</p>}
-          </div>
-          <div className="border-t border-border p-2 text-center">
-            <Button size="sm" disabled={!selected.size || mine.isError} onClick={() => { setOpen(false); setPhotosOpen(true); }}>التالي: رفع الصور ({selected.size})</Button>
+        <PopoverContent dir="ltr" side="left" align="start" sideOffset={10} className={`w-[min(760px,calc(100vw-24px))] p-0 ${photosOpen ? "max-sm:w-[min(420px,calc(100vw-24px))]" : "max-w-[420px]"}`}>
+          <div className={photosOpen ? "flex items-start gap-2 max-sm:flex-col" : "w-full"}>
+            <section dir="rtl" className={photosOpen ? "w-[420px] max-w-full shrink-0 overflow-hidden rounded-xl border border-border bg-background" : "w-full"}>
+              <div className="data-table-head px-3 py-2 text-center text-xs font-bold">شفتات {mine.data?.name ?? "الموظف"}</div>
+              <div className="max-h-72 overflow-y-auto">
+                {mine.isPending ? <Loader2 className="mx-auto my-4 size-4 animate-spin" /> : mine.isError ? (
+                  <div className="p-3 text-xs text-destructive" role="alert">{mine.error.message}<Button size="sm" variant="ghost" onClick={() => void mine.refetch()}>إعادة المحاولة</Button></div>
+                ) : mine.data.shifts.length ? (
+                  <table className="data-table w-full text-right text-xs">
+                    <thead><tr><th className="w-8">✓</th><th>الحالة</th><th>الشفت</th><th>الإجراء</th></tr></thead>
+                    <tbody>{mine.data.shifts.map((shift) => (
+                      <tr key={shift.id}>
+                        <td className="p-2"><Checkbox aria-label={`اختيار شفت ${formatDateTime(shift.startedAt)}`} checked={selected.has(shift.id)} disabled={busy || (!selected.has(shift.id) && selected.size >= 100)} onCheckedChange={(checked) => chooseShift(shift.id, checked === true)} /></td>
+                        <td className="p-2">{shift.endedAt ? "منتهي" : "مفتوح"}</td>
+                        <td className="p-2 text-xs tabular-nums">{formatDateTime(shift.startedAt)}</td>
+                        <td className="p-2"><Button size="sm" variant="ghost" disabled={busy} onClick={() => void saveVisibility(shift.id)}><EyeOff />إخفاء</Button></td>
+                      </tr>
+                    ))}</tbody>
+                  </table>
+                ) : <p className="py-4 text-center text-xs text-muted-foreground">لا توجد شفتات</p>}
+              </div>
+              <div className="border-t border-border p-2 text-center text-xs text-muted-foreground">
+                {selected.size ? `تم اختيار ${selected.size} شفت` : "حدد الشفت لعرض مربع رفع الصور بجواره"}
+              </div>
+            </section>
+
+            {photosOpen && (
+              <section dir="rtl" className="flex w-[320px] max-w-full shrink-0 flex-col overflow-hidden rounded-xl border border-border bg-background">
+                <div className="flex items-center justify-between border-b border-border px-3 py-2">
+                  <div>
+                    <h2 className="text-xs font-bold">صور الأوردر</h2>
+                    <p className="mt-0.5 text-[10px] text-muted-foreground">{selected.size} شفت محدد</p>
+                  </div>
+                  <Button size="icon" variant="ghost" className="size-7" disabled={uploadingPhotos || busy} onClick={() => setPhotosOpen(false)} aria-label="إغلاق مربع الصور"><X className="size-4" /></Button>
+                </div>
+                <div className="flex-1 space-y-3 p-3">
+                  <label className="flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-blue-500/50 bg-blue-500/5 px-3 py-4 text-center hover:bg-blue-500/10">
+                    <ImagePlus className="size-6 text-blue-400" />
+                    <span className="text-xs font-semibold">اختيار صور الأوردر</span>
+                    <span className="text-[10px] text-muted-foreground">JPG / PNG / WEBP · حتى 8MB للصورة · 10 صور</span>
+                    <input type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only" disabled={uploadingPhotos || evidenceFiles.length >= 10 || photosSaved} onChange={(event) => { addEvidenceFiles(event.target.files); event.currentTarget.value = ""; }} />
+                  </label>
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="font-semibold">الصور المختارة</span>
+                    <span className="text-muted-foreground">{evidenceFiles.length} / 10</span>
+                  </div>
+                  {photoPreviews.length ? (
+                    <div className="grid grid-cols-2 gap-2">
+                      {photoPreviews.map(({file,url}) => (
+                        <div key={`${file.name}-${file.size}-${file.lastModified}`} className="relative overflow-hidden rounded-lg border border-border bg-muted/20">
+                          <img src={url} alt={file.name} className="h-20 w-full object-cover" />
+                          <div className="truncate px-2 py-1 text-[9px] text-muted-foreground">{file.name}</div>
+                          <button type="button" aria-label={`حذف ${file.name}`} title="إزالة الصورة" disabled={uploadingPhotos} onClick={() => setEvidenceFiles((previous) => previous.filter((item) => item !== file))} className="absolute left-1 top-1 rounded-full bg-black/75 p-1 text-white disabled:opacity-50"><X className="size-3" /></button>
+                        </div>
+                      ))}
+                    </div>
+                  ) : photosSaved ? (
+                    <p className="flex items-center justify-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/5 py-4 text-center text-[11px] text-emerald-500"><CheckCircle2 className="size-4" />تم حفظ الصور بنجاح.</p>
+                  ) : <p className="rounded-lg border border-border/60 py-5 text-center text-[11px] text-muted-foreground">لم يتم اختيار صور بعد.</p>}
+                </div>
+                <div className="space-y-2 border-t border-border p-3">
+                  {photosSaved ? (
+                    <Button className="w-full" size="sm" disabled={busy || !selected.size} onClick={() => void linkSelected()}>
+                      {busy && <Loader2 className="ml-2 size-4 animate-spin" />}
+                      تأكيد الربط ({selected.size})
+                    </Button>
+                  ) : (
+                    <Button className="w-full" size="sm" disabled={uploadingPhotos || !evidenceFiles.length} onClick={() => void uploadEvidence()}>
+                      {uploadingPhotos && <Loader2 className="ml-2 size-4 animate-spin" />}
+                      رفع الصور ({evidenceFiles.length})
+                    </Button>
+                  )}
+                  {!photosSaved && <Button variant="outline" size="sm" className="w-full" disabled={uploadingPhotos || busy} onClick={() => setPhotosSaved(true)}>متابعة بدون صور</Button>}
+                </div>
+              </section>
+            )}
           </div>
         </PopoverContent>
       </Popover>
 
-      {photosOpen && (
-        <div className="fixed inset-0 z-[100] bg-black/60" dir="rtl" role="presentation">
-          <button type="button" aria-label="إغلاق نافذة صور الأوردر" className="absolute inset-0 cursor-default" onClick={() => setPhotosOpen(false)} />
-          <aside role="dialog" aria-modal="true" aria-labelledby="p2p-evidence-title" className="fixed inset-y-0 right-0 z-[101] flex h-full w-full max-w-md flex-col border-l border-border bg-background shadow-2xl">
-            <div className="flex items-center justify-between border-b border-border px-4 py-3">
-              <div>
-                <h2 id="p2p-evidence-title" className="text-sm font-bold">إضافة صور قبل ربط أوردر P2P</h2>
-                <p className="mt-1 text-[11px] text-muted-foreground">تم اختيار {selected.size} شفت — الصور ستُحفظ لهذا الأوردر فقط</p>
-              </div>
-              <Button size="icon" variant="ghost" disabled={uploadingPhotos || busy} onClick={() => setPhotosOpen(false)} aria-label="إغلاق"><X /></Button>
-            </div>
-            <div className="flex-1 space-y-4 overflow-y-auto p-4">
-              <div className="rounded-lg border border-border bg-muted/20 p-3 text-xs">
-                <div className="mb-2 font-semibold">الشفتات المحددة</div>
-                <div className="flex flex-wrap gap-2">
-                  {[...selected].map((id) => {
-                    const shift = mine.data?.shifts.find((item) => item.id === id);
-                    return <span key={id} className="rounded-md bg-muted px-2 py-1">{shift ? formatDateTime(shift.startedAt) : id.slice(0, 8)}</span>;
-                  })}
-                </div>
-                <Button variant="ghost" size="sm" className="mt-2" disabled={busy || uploadingPhotos} onClick={() => openPicker(false)}>إضافة أو تعديل الشفتات</Button>
-              </div>
-              <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-blue-500/50 bg-blue-500/5 px-4 py-8 text-center hover:bg-blue-500/10">
-                <ImagePlus className="size-7 text-blue-400" />
-                <span className="text-sm font-semibold">اختيار صور الأوردر</span>
-                <span className="text-[11px] text-muted-foreground">يمكن اختيار عدة صور مرة واحدة · JPG / PNG / WEBP · 8MB للصورة</span>
-                <input type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only" disabled={uploadingPhotos || evidenceFiles.length >= 10 || photosSaved} onChange={(event) => { addEvidenceFiles(event.target.files); event.currentTarget.value = ""; }} />
-              </label>
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold">الصور المختارة</span>
-                <span className="text-muted-foreground">{evidenceFiles.length} / 10</span>
-              </div>
-              {photoPreviews.length ? (
-                <div className="grid grid-cols-2 gap-3">
-                  {photoPreviews.map(({file,url}) => (
-                    <div key={`${file.name}-${file.size}-${file.lastModified}`} className="relative overflow-hidden rounded-xl border border-border bg-muted/20">
-                      <img src={url} alt={file.name} className="h-32 w-full object-cover" />
-                      <div className="truncate px-2 py-1 text-[10px] text-muted-foreground">{file.name}</div>
-                      <button type="button" aria-label={`حذف ${file.name}`} title="إزالة الصورة" disabled={uploadingPhotos} onClick={() => setEvidenceFiles((previous) => previous.filter((item) => item !== file))} className="absolute left-2 top-2 rounded-full bg-black/75 p-1.5 text-white disabled:opacity-50"><X className="size-3" /></button>
-                    </div>
-                  ))}
-                </div>
-              ) : photosSaved ? (
-                <p className="flex items-center justify-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/5 py-6 text-center text-xs text-emerald-500"><CheckCircle2 className="size-4" />تم حفظ الصور بنجاح، يمكنك تأكيد الربط الآن.</p>
-              ) : <p className="rounded-lg border border-border/60 py-8 text-center text-xs text-muted-foreground">لم يتم اختيار صور بعد.</p>}
-            </div>
-            <div className="space-y-2 border-t border-border p-4">
-              {photosSaved ? (
-                <Button className="w-full" disabled={busy || !selected.size} onClick={() => void linkSelected()}>
-                  {busy && <Loader2 className="ml-2 size-4 animate-spin" />}
-                  تأكيد ربط الطلب بالشفت ({selected.size})
-                </Button>
-              ) : (
-                <Button className="w-full" disabled={uploadingPhotos || !evidenceFiles.length} onClick={() => void uploadEvidence()}>
-                  {uploadingPhotos && <Loader2 className="ml-2 size-4 animate-spin" />}
-                  رفع الصور والمتابعة ({evidenceFiles.length})
-                </Button>
-              )}
+
               {!photosSaved && <Button variant="outline" className="w-full" disabled={uploadingPhotos || busy} onClick={() => setPhotosSaved(true)}>متابعة بدون صور</Button>}
               <Button variant="ghost" className="w-full" disabled={uploadingPhotos || busy} onClick={() => openPicker(false)}>العودة لاختيار الشفتات</Button>
             </div>
