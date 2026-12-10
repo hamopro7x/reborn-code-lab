@@ -41,7 +41,7 @@ describe("additive P2P linking and employee picker hiding", () => {
       CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE AS $$ SELECT CASE WHEN current_user='authenticated' THEN 'authenticated' ELSE 'service_role' END $$;
       CREATE FUNCTION private.is_staff(uid uuid) RETURNS boolean LANGUAGE sql IMMUTABLE AS $$ SELECT uid IN ('${actor}'::uuid,'${other}'::uuid,'${adminUser}'::uuid) $$;
       CREATE FUNCTION private.is_admin(uid uuid) RETURNS boolean LANGUAGE sql IMMUTABLE AS $$ SELECT uid='${adminUser}'::uuid $$;
-      CREATE FUNCTION storage.foldername(name text) RETURNS text[] LANGUAGE sql IMMUTABLE AS $ SELECT ARRAY[split_part(name,'/',1),split_part(name,'/',2)] $;
+      CREATE FUNCTION storage.foldername(name text) RETURNS text[] LANGUAGE sql IMMUTABLE AS $folder$ SELECT ARRAY[split_part(name,'/',1),split_part(name,'/',2)] $folder$;
       GRANT USAGE ON SCHEMA auth,private,storage TO authenticated,service_role;
       CREATE TABLE storage.buckets(id text PRIMARY KEY,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
       CREATE TABLE storage.objects(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),bucket_id text,name text);
