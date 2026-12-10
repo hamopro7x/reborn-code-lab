@@ -42,13 +42,11 @@ export function P2PShiftLinkMenu({ ledgerId, onLinked }: { ledgerId: string; onL
   };
 
   const chooseShift = (shiftId: string, checked: boolean) => {
-    setSelected((previous) => {
-      const next = new Set(previous);
-      if (checked) next.add(shiftId);
-      else next.delete(shiftId);
-      setPhotosOpen(next.size > 0);
-      return next;
-    });
+    const next = new Set(selected);
+    if (checked) next.add(shiftId);
+    else next.delete(shiftId);
+    setSelected(next);
+    setPhotosOpen(next.size > 0);
   };
 
   const saveVisibility = async (shiftId: string) => {
@@ -240,14 +238,6 @@ export function P2PShiftLinkMenu({ ledgerId, onLinked }: { ledgerId: string; onL
           </div>
         </PopoverContent>
       </Popover>
-
-
-              {!photosSaved && <Button variant="outline" className="w-full" disabled={uploadingPhotos || busy} onClick={() => setPhotosSaved(true)}>متابعة بدون صور</Button>}
-              <Button variant="ghost" className="w-full" disabled={uploadingPhotos || busy} onClick={() => openPicker(false)}>العودة لاختيار الشفتات</Button>
-            </div>
-          </aside>
-        </div>
-      )}
     </>
   );
 }
