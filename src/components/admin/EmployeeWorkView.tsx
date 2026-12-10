@@ -40,6 +40,7 @@ import {
 import { toast } from "sonner";
 import { MerchantLogo } from "./MerchantLogo";
 import { P2PShiftLinkMenu } from "./P2PShiftLinkMenu";
+import { P2POrderImageGallery } from "./P2POrderImageGallery";
 import { formatDateTime, formatTime } from "@/lib/format";
 import { PAGE_SIZE } from "@/lib/pagination";
 import { PaginationBar } from "@/components/ui/pagination-bar";
@@ -184,7 +185,7 @@ function P2POrdersTable({
   readOnly?: boolean;
 }) {
   const emptyRows = Math.max(8 - rows.length, 0);
-  const columns = [...P2P_COLUMNS.filter((c) => c !== "صاحب الطلب"), "الشفتات المرتبطة", ...(!readOnly ? ["الإجراء"] : [])];
+  const columns = [...P2P_COLUMNS.filter((c) => c !== "صاحب الطلب"), readOnly ? "صور الأوردر" : "الشفتات المرتبطة", ...(!readOnly ? ["الإجراء"] : [])];
 
   return (
     <div className="data-surface">
@@ -235,13 +236,17 @@ function P2POrdersTable({
                       </span>
                     </td>
                     <td className="min-w-48 text-xs">
-                      {(r.relatedShifts ?? []).length ? (r.relatedShifts ?? []).map((link: any, index: number) => (
-                        <div key={`${link.shiftId ?? "deleted"}-${index}`} className="py-1">
-                          <span>{link.name} · {link.startedAt ? formatDateTime(link.startedAt) : "شفت سابق"}</span>
-                          {!link.shiftId && <span className="block text-muted-foreground">الشفت محذوف — الرابط محفوظ</span>}
-                          {link.legacyGroup && link.source === "legacy-assignment" && <span className="block text-muted-foreground">مجموعة تاريخية: {link.legacyGroup}</span>}
-                        </div>
-                      )) : "—"}
+                      {readOnly ? (
+                        <P2POrderImageGallery images={r.orderImages ?? []} />
+                      ) : (
+                        (r.relatedShifts ?? []).length ? (r.relatedShifts ?? []).map((link: any, index: number) => (
+                          <div key={`${link.shiftId ?? "deleted"}-${index}`} className="py-1">
+                            <span>{link.name} · {link.startedAt ? formatDateTime(link.startedAt) : "شفت سابق"}</span>
+                            {!link.shiftId && <span className="block text-muted-foreground">الشفت محذوف — الرابط محفوظ</span>}
+                            {link.legacyGroup && link.source === "legacy-assignment" && <span className="block text-muted-foreground">مجموعة تاريخية: {link.legacyGroup}</span>}
+                          </div>
+                        )) : "—"
+                      )}
                     </td>
                     {!readOnly && <td><P2PShiftLinkMenu ledgerId={String(r.ledgerId)} onLinked={onLinked} /></td>}
 
