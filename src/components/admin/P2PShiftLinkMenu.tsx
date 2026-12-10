@@ -181,6 +181,11 @@ export function P2PShiftLinkMenu({ ledgerId, onLinked }: { ledgerId: string; onL
       }
       URL.revokeObjectURL(item.url);
       setEvidenceItems((previous) => previous.filter((entry) => entry.id !== item.id));
+      if (evidenceItems.length === 1) {
+        // The last image was deleted: clear the prior upload-success state.
+        // The employee must explicitly choose "متابعة بدون صور" to proceed without evidence.
+        setPhotosSaved(false);
+      }
       toast.success("تم حذف الصورة نهائيًا");
     } catch (error) {
       setEvidenceItems((previous) => previous.map((entry) => entry.id === item.id && entry.status === "deleting"
@@ -262,7 +267,7 @@ export function P2PShiftLinkMenu({ ledgerId, onLinked }: { ledgerId: string; onL
                   ) : <p className="rounded-lg border border-border/60 py-5 text-center text-[11px] text-muted-foreground">لم يتم اختيار صور بعد.</p>}
                 </div>
                 <div className="space-y-2 border-t border-border p-3">
-                  <Button className="w-full" size="sm" disabled={busy || uploadingPhotos || !selected.size || evidenceItems.some((item) => item.status === "uploading" || item.status === "deleting" || item.status === "error")} onClick={() => void linkSelected()}>
+                  <Button className="w-full" size="sm" disabled={busy || uploadingPhotos || !selected.size || !photosSaved || evidenceItems.some((item) => item.status === "uploading" || item.status === "deleting" || item.status === "error")} onClick={() => void linkSelected()}>
                     {busy && <Loader2 className="ml-2 size-4 animate-spin" />}
                     تأكيد الربط ({selected.size})
                   </Button>
