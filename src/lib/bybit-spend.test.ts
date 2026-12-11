@@ -595,3 +595,56 @@ describe("side-2 reversal without a shared id", () => {
     expect([...voided]).toEqual([]);
   });
 });
+
+
+describe("Bybit monthly reset boundaries — UTC only", () => {
+  const utc = (year: number, month: number, day: number) => Date.UTC(year, month - 1, day, 0, 0, 0, 0);
+
+  it("starts the next cycle at 00:00 UTC on day 31 after a 31-day month", () => {
+    expect(getMonthlySpendPeriod(utc(2026, 10, 30) + 23 * 60 * 60_000)).toEqual({
+      periodStart: utc(2026, 9, 30),
+      periodEnd: utc(2026, 10, 31),
+    });
+    expect(getMonthlySpendPeriod(utc(2026, 10, 31))).toEqual({
+      periodStart: utc(2026, 10, 31),
+      periodEnd: utc(2026, 11, 30),
+    });
+  });
+
+  it("starts the next cycle at 00:00 UTC on day 30 after a 30-day month", () => {
+    expect(getMonthlySpendPeriod(utc(2026, 11, 29) + 23 * 60 * 60_000)).toEqual({
+      periodStart: utc(2026, 10, 31),
+      periodEnd: utc(2026, 11, 30),
+    });
+    expect(getMonthlySpendPeriod(utc(2026, 11, 30))).toEqual({
+      periodStart: utc(2026, 11, 30),
+      periodEnd: utc(2026, 12, 31),
+    });
+  });
+
+  it("uses the actual last day of February, including leap years", () => {
+    expect(getMonthlySpendPeriod(utc(2027, 2, 28))).toEqual({
+      periodStart: utc(2027, 2, 28),
+      periodEnd: utc(2027, 3, 31),
+    });
+    expect(getMonthlySpendPeriod(utc(2028, 2, 28) + 23 * 60 * 60_000)).toEqual({
+      periodStart: utc(2028, 1, 31),
+      periodEnd: utc(2028, 2, 29),
+    });
+    expect(getMonthlySpendPeriod(utc(2028, 2, 29))).toEqual({
+      periodStart: utc(2028, 2, 29),
+      periodEnd: utc(2028, 3, 31),
+    });
+  });
+
+  it("assigns the exact reset instant to the new cycle and the prior millisecond to the old one", () => {
+    const reset = utc(2026, 11, 30);
+    expect(getMonthlySpendPeriod(reset - 1).periodEnd).toBe(reset);
+    expect(getMonthlySpendPeriod(reset).periodStart).toBe(reset);
+  });
+
+  it("keeps the same UTC boundary regardless of seasonal local-clock changes", () => {
+    const reset = utc(2027, 3, 31);
+    expect(getMonthlySpendPeriod(reset).periodStart).toBe(Date.parse("2027-03-31T00:00:00.000Z"));
+  });
+});
