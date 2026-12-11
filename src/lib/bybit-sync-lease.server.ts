@@ -6,14 +6,15 @@ export type LeaseGuard = () => void;
 export async function withBybitLease<T>(db: any, id: string, run: (guard: LeaseGuard) => Promise<T>): Promise<
   { skipped: true; reason: "busy_or_paused" } | { skipped: false; value: T }
 > {
-  // Auxiliary state is created idempotently on first use; the central row's pause is authoritative.
-  if (id !== "ledger") {
-    const { data, error } = await db.from("bybit_sync_state").select("paused").eq("id", "ledger").maybeSingle();
-    if (error) throw new Error("sync_state_read_failed");
-    if (!data || data.paused) return { skipped: true, reason: "busy_or_paused" };
-    const { error: createError } = await db.from("bybit_sync_state").upsert({ id }, { onConflict: "id", ignoreDuplicates: true });
-    if (createError) throw new Error("sync_state_create_failed");
-  }
+  // Each pipeline owns its own pause switch and lease. A paused card ledger
+  // must not block asset, history, or any other independent sync domain.
+  const { error: createError } = await db.from("bybit_sync_state")
+    .upsert({ id, paused: false }, { onConflict: "id", ignoreDuplicates: true });
+  if (createError) throw new Error("sync_state_create_failed");
+  const { data: state, error: stateError } = await db.from("bybit_sync_state")
+    .select("paused").eq("id", id).maybeSingle();
+  if (stateError) throw new Error("sync_state_read_failed");
+  if (!state || state.paused) return { skipped: true, reason: "busy_or_paused" };
   const now = Date.now();
   let owner = new Date(now + LEASE_MS).toISOString();
   const { data, error } = await db.from("bybit_sync_state").update({ lease_until: owner })
