@@ -2069,15 +2069,29 @@ async function upsertLedger(rows: LedgerInsert[], assign = true, guard: LeaseGua
   // only movements inside the current cycle are mirrored/kept.
   const { currentCycleStart } = await import("./monthly-cycle.server");
   const cycleStart = currentCycleStart();
+  const db = await admin();
+  // Apply the same durable clean-restart boundary to every ledger source:
+  // cards mirrored from the archive, on-chain, internal transfers and P2P.
+  // Fail closed if the boundary cannot be read; never repopulate pre-reset rows.
+  const { data: freshStartSetting, error: freshStartError } = await db
+    .from("site_settings")
+    .select("value")
+    .eq("key", "bybit_fresh_start_v1")
+    .maybeSingle();
+  if (freshStartError) throw new Error("bybit_fresh_start_read_failed");
+  const configuredFreshStart = Number((freshStartSetting?.value as any)?.started_at_ms ?? 0);
+  const ingestStart = Math.max(
+    cycleStart,
+    Number.isFinite(configuredFreshStart) && configuredFreshStart > 0 ? configuredFreshStart : cycleStart,
+  );
   // A ledger movement without an owning account cannot be safely isolated.
   // Fail closed rather than creating a globally visible/null-account row.
   if (rows.some((r) => !r.account_id)) throw new Error("bybit_ledger_account_required");
   const clean = rows.filter(
-    (r) => r.account_id && r.ref_id && new Date(String(r.occurred_at)).getTime() >= cycleStart,
+    (r) => r.account_id && r.ref_id && new Date(String(r.occurred_at)).getTime() >= ingestStart,
   );
   if (!clean.length) return 0;
 
-  const db = await admin();
   let saved = 0;
   // نكتب الجديد والمتغيّر فقط: لا إعادة كتابة لكل السجل في كل دورة.
   const pending = await changedLedgerRows(db, clean);
