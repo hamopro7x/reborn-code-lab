@@ -1131,8 +1131,21 @@ async function persistCardTxns(rows: CardTxn[], accountId: string, assign = true
     const { currentCycleStart } = await import("./monthly-cycle.server");
     const cycleStart = currentCycleStart();
     const supabaseAdmin = await admin();
+    // A deliberate clean restart uses a durable UTC millisecond fence so the
+    // newest Bybit API page cannot repopulate transactions from before the wipe.
+    const { data: freshStartSetting, error: freshStartError } = await supabaseAdmin
+      .from("site_settings")
+      .select("value")
+      .eq("key", "bybit_fresh_start_v1")
+      .maybeSingle();
+    if (freshStartError) throw new Error("bybit_fresh_start_read_failed");
+    const configuredFreshStart = Number((freshStartSetting?.value as any)?.started_at_ms ?? 0);
+    const ingestStart = Math.max(
+      cycleStart,
+      Number.isFinite(configuredFreshStart) && configuredFreshStart > 0 ? configuredFreshStart : cycleStart,
+    );
     let payload: any[] = rows
-      .filter((r) => Number(r.time ?? 0) >= cycleStart)
+      .filter((r) => Number(r.time ?? 0) >= ingestStart)
       .map((r) => ({
         txn_id: r.id,
         account_id: accountId,
