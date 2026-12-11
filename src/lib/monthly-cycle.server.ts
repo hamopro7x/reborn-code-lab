@@ -21,10 +21,11 @@ export function currentCycle(nowMs: number = Date.now()): MonthlySpendPeriod {
 }
 
 /**
- * بداية جديدة يدوية: كل معاملات Bybit قبل اللحظة دي اتحذفت بطلب صاحب الموقع
- * (31/10/2026 00:00:00 UTC = 2 بالليل بالقاهرة، بداية الليمت اليومي) ومتتسجلش تاني مع المزامنة.
+ * Owner-approved immutable ingestion floor. UTC is the only source of truth;
+ * do not derive this from Cairo time or the machine's local timezone.
+ * Rows strictly before this instant must never be re-ingested or mirrored.
  */
-export const BYBIT_FRESH_START_MS = 1793404800000; // 31/10/2026 02:00 Cairo (UTC+2) = 00:00 UTC
+export const BYBIT_FRESH_START_MS = Date.UTC(2026, 9, 31, 0, 0, 0, 0);
 
 /** بداية الدورة الحالية (ms, UTC) — أي شيء قبلها ينتمي لدورة قديمة. */
 export function currentCycleStart(nowMs: number = Date.now()): number {
