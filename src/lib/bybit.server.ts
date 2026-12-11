@@ -86,11 +86,12 @@ async function heavyOnce<T>(key: string, cooldownMs: number, run: () => Promise<
 export async function listAccounts(): Promise<BybitAccount[]> {
   const db = await admin();
   const cols = "id, name, uid, email, created_at, sort_order, monthly_cashback";
-  // Strict provider boundary: never fall back to accounts owned by another provider.
+  // Include explicitly-Bybit accounts and legacy rows with no provider tag.
+  // Exclude every account explicitly owned by another provider.
   const { data, error: listError } = await db
     .from("bybit_accounts")
     .select(cols)
-    .eq("provider", "bybit")
+    .or("provider.is.null,provider.eq.bybit")
     .order("sort_order", { ascending: true })
     .order("created_at", { ascending: true });
   if (listError) throw new Error("bybit_accounts_read_failed");
@@ -100,7 +101,7 @@ export async function listAccounts(): Promise<BybitAccount[]> {
     const bybitIds = (data ?? []).map((r: any) => r.id);
     const { data: fz, error } = bybitIds.length
       ? await db.from("bybit_accounts").select("id, frozen, frozen_until")
-          .in("id", bybitIds).eq("provider", "bybit").eq("frozen", true)
+          .in("id", bybitIds).eq("frozen", true)
       : { data: [], error: null };
     if (!error) {
       const expired: string[] = [];
