@@ -85,13 +85,21 @@ describe("Bybit database single-flight and finally release", () => {
     expect(writes).not.toHaveBeenCalled();
     expect(rows.get("ledger").lease_until).toBe("2026-11-29T01:00:00.000Z");
   });
-  it("respects central pause without creating auxiliary tasks", async () => {
+  it("a paused card pipeline does not pause an independent asset pipeline", async () => {
     const { db, rows } = database();
     rows.get("ledger").paused = true;
     const task = vi.fn(async () => 1);
-    expect(await withBybitLease(db, "card-followup", task)).toMatchObject({ skipped: true });
-    expect(rows.has("card-followup")).toBe(false);
-    expect(task).not.toHaveBeenCalled();
+    expect(await withBybitLease(db, "assets", task)).toEqual({ skipped: false, value: 1 });
+    expect(rows.get("assets").paused).toBe(false);
+    expect(task).toHaveBeenCalledOnce();
+  });
+  it("an independently paused pipeline remains paused without affecting the card pipeline", async () => {
+    const { db, rows } = database();
+    rows.set("assets", { id: "assets", paused: true, lease_until: null });
+    const assetTask = vi.fn(async () => 1);
+    expect(await withBybitLease(db, "assets", assetTask)).toMatchObject({ skipped: true });
+    expect(assetTask).not.toHaveBeenCalled();
+    expect(await withBybitLease(db, "ledger", async () => 2)).toEqual({ skipped: false, value: 2 });
   });
   it("history owns a separate lease and cannot delay the card lease", async () => {
     const { db } = database();
