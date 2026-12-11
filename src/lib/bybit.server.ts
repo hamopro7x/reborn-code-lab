@@ -2492,7 +2492,11 @@ export async function fetchLedgerPage(opts: {
   if (isPastLastPage(error)) {
     // The list shrank under an open page (reset, archive): empty page + real total.
     const head = (await applyScope(
-      base().select("id", { count: "exact", head: true }),
+      (bybitAccountIds.length
+        ? db.from("bybit_ledger").select("id", { count: "exact", head: true }).in("account_id", bybitAccountIds)
+        : db.from("bybit_ledger").select("id", { count: "exact", head: true }).eq("account_id", "00000000-0000-0000-0000-000000000000"))
+        .gte("occurred_at", new Date(currentBybitCycle().periodStart).toISOString())
+        .lt("occurred_at", new Date(currentBybitCycle().periodEnd).toISOString()),
       group,
       status,
     )) as { error: { message: string } | null; count: number | null };
