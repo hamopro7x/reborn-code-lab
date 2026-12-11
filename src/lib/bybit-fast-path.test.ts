@@ -44,9 +44,15 @@ vi.mock("@/integrations/supabase/client.server", () => ({
         return Response.json(null);
       }
       if (table === "work_shifts") return response([{ id: "shift", user_id: "employee", started_at: "2026-11-28T20:00:00Z" }]);
-      const scope = url.searchParams.get("account_id")?.slice(3);
+      const accountFilter = url.searchParams.get("account_id");
+      const accountIds = accountFilter?.startsWith("eq.")
+        ? [accountFilter.slice(3)]
+        : accountFilter?.startsWith("in.(")
+          ? accountFilter.slice(4, -1).split(",").filter(Boolean)
+          : null;
+      const inScope = (row: any) => !accountIds || accountIds.includes(String(row.account_id));
       if (table === "bybit_card_txns") {
-        return response([...state.cards.values()].filter((r) => !scope || r.account_id === scope).map((r) => ({ ...r,
+        return response([...state.cards.values()].filter(inScope).map((r) => ({ ...r,
           tradeStatus: r.detail.tradeStatus, side: r.detail.side, confirmationState: r.detail.confirmationState,
         })));
       }
@@ -55,7 +61,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
           state.ledgerWrites++;
           for (const row of body) state.ledger.set(`${row.account_id}:${row.kind}:${row.ref_id}`, { ...row, id: `ledger-${row.account_id}-${row.ref_id}` });
         }
-        return response([...state.ledger.values()].filter((r) => !scope || r.account_id === scope).map((r) => ({ ...r,
+        return response([...state.ledger.values()].filter(inScope).map((r) => ({ ...r,
           tradeStatus: r.detail.tradeStatus, side: r.detail.side, linkedReversal: r.detail.linkedReversal ?? null,
         })));
       }

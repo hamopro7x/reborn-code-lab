@@ -86,26 +86,23 @@ async function heavyOnce<T>(key: string, cooldownMs: number, run: () => Promise<
 export async function listAccounts(): Promise<BybitAccount[]> {
   const db = await admin();
   const cols = "id, name, uid, email, created_at, sort_order, monthly_cashback";
-  // Keep shared-table isolation until independently managed account cleanup is complete.
-  // Before the provider column exists every row is a Bybit account.
-  let { data, error: listError } = await db
+  // Include explicitly-Bybit accounts and legacy rows with no provider tag.
+  // Exclude every account explicitly owned by another provider.
+  const { data, error: listError } = await db
     .from("bybit_accounts")
     .select(cols)
     .or("provider.is.null,provider.eq.bybit")
     .order("sort_order", { ascending: true })
     .order("created_at", { ascending: true });
-  if (listError && (String(listError.code) === "42703" || /provider/i.test(String(listError.message ?? "")))) {
-    ({ data, error: listError } = await db
-      .from("bybit_accounts")
-      .select(cols)
-      .order("sort_order", { ascending: true })
-      .order("created_at", { ascending: true }));
-  }
   if (listError) throw new Error("bybit_accounts_read_failed");
   // `frozen` is read separately so the list still works before the column exists.
   const frozenIds = new Map<string, string | null>();
   try {
-    const { data: fz, error } = await db.from("bybit_accounts").select("id, frozen, frozen_until").eq("frozen", true);
+    const bybitIds = (data ?? []).map((r: any) => r.id);
+    const { data: fz, error } = bybitIds.length
+      ? await db.from("bybit_accounts").select("id, frozen, frozen_until")
+          .in("id", bybitIds).eq("frozen", true)
+      : { data: [], error: null };
     if (!error) {
       const expired: string[] = [];
       for (const r of (fz ?? []) as any[]) {
@@ -1127,7 +1124,8 @@ const detailText = (v: unknown) => v == null ? null : String(v);
  * archived: anything older than the cycle start (00:00 UTC of the last day of
  * the month) belongs to a closed cycle and is never stored again.
  */
-async function persistCardTxns(rows: CardTxn[], accountId?: string, assign = true, guard: LeaseGuard = () => undefined): Promise<string[]> {
+async function persistCardTxns(rows: CardTxn[], accountId: string, assign = true, guard: LeaseGuard = () => undefined): Promise<string[]> {
+  if (!accountId) throw new Error("bybit_account_required");
   if (!rows.length) return [];
   try {
     const { currentCycleStart } = await import("./monthly-cycle.server");
@@ -1137,7 +1135,7 @@ async function persistCardTxns(rows: CardTxn[], accountId?: string, assign = tru
       .filter((r) => Number(r.time ?? 0) >= cycleStart)
       .map((r) => ({
         txn_id: r.id,
-        account_id: accountId ?? null,
+        account_id: accountId,
         merchant: r.merchant,
         amount: r.amount,
         currency: r.currency,
@@ -1154,7 +1152,7 @@ async function persistCardTxns(rows: CardTxn[], accountId?: string, assign = tru
     const observed = payload.map((r) => ({ ...r, observed_at: r.detail?.observedAt }));
     guard();
     const { error } = await (supabaseAdmin as any).rpc("bybit_ingest_confirmed", {
-      p_account: accountId ?? null, p_rows: observed,
+      p_account: accountId, p_rows: observed,
     });
     if (error) throw new Error(`confirmation ingest failed: ${error.message}`);
     guard();
@@ -1529,6 +1527,8 @@ async function backfillChunkLegacy(
   }
 
   const mapped = collected.map(mapCardTxn);
+  // This legacy path must never ingest into an unowned/global account.
+  if (!accountId) throw new Error("bybit_account_required");
   for (let i = 0; i < mapped.length; i += 500) {
     await persistCardTxns(mapped.slice(i, i + 500), accountId);
   }
@@ -2020,6 +2020,10 @@ async function changedLedgerRows(db: any, rows: LedgerInsert[]): Promise<LedgerI
           "tradeStatus:detail->>tradeStatus, side:detail->>side, linkedReversal:detail->>linkedReversal",
       )
       .in(
+        "account_id",
+        [...new Set(slice.map((r) => r.account_id).filter(Boolean))],
+      )
+      .in(
         "ref_id",
         slice.map((r) => r.ref_id),
       );
@@ -2052,8 +2056,11 @@ async function upsertLedger(rows: LedgerInsert[], assign = true, guard: LeaseGua
   // only movements inside the current cycle are mirrored/kept.
   const { currentCycleStart } = await import("./monthly-cycle.server");
   const cycleStart = currentCycleStart();
+  // A ledger movement without an owning account cannot be safely isolated.
+  // Fail closed rather than creating a globally visible/null-account row.
+  if (rows.some((r) => !r.account_id)) throw new Error("bybit_ledger_account_required");
   const clean = rows.filter(
-    (r) => r.ref_id && new Date(String(r.occurred_at)).getTime() >= cycleStart,
+    (r) => r.account_id && r.ref_id && new Date(String(r.occurred_at)).getTime() >= cycleStart,
   );
   if (!clean.length) return 0;
 
@@ -2435,13 +2442,19 @@ export async function fetchLedgerPage(opts: {
 
   const { accountLabels } = await import("./account-labels.server");
   const nameById = await accountLabels(db);
+  // bybit_ledger is a shared physical table; this route must expose only rows
+  // whose account belongs to the Bybit domain, never null/other-provider rows.
+  const bybitAccountIds = (await listAccounts()).map((account) => account.id);
 
   const base = () => {
     const { periodStart, periodEnd } = currentBybitCycle();
     // PostgREST exposes filters only after select(), not on from().
-    const q = db.from("bybit_ledger").select("*", { count: "exact" })
+    let q = db.from("bybit_ledger").select("*", { count: "exact" })
       .gte("occurred_at", new Date(periodStart).toISOString())
       .lt("occurred_at", new Date(periodEnd).toISOString());
+    q = bybitAccountIds.length
+      ? q.in("account_id", bybitAccountIds)
+      : q.eq("account_id", "00000000-0000-0000-0000-000000000000");
     return q;
   };
 
@@ -2487,7 +2500,9 @@ export async function fetchLedgerPage(opts: {
   if (isPastLastPage(error)) {
     // The list shrank under an open page (reset, archive): empty page + real total.
     const head = (await applyScope(
-      db.from("bybit_ledger").select("id", { count: "exact", head: true })
+      (bybitAccountIds.length
+        ? db.from("bybit_ledger").select("id", { count: "exact", head: true }).in("account_id", bybitAccountIds)
+        : db.from("bybit_ledger").select("id", { count: "exact", head: true }).eq("account_id", "00000000-0000-0000-0000-000000000000"))
         .gte("occurred_at", new Date(currentBybitCycle().periodStart).toISOString())
         .lt("occurred_at", new Date(currentBybitCycle().periodEnd).toISOString()),
       group,
