@@ -61,7 +61,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
           state.ledgerWrites++;
           for (const row of body) state.ledger.set(`${row.account_id}:${row.kind}:${row.ref_id}`, { ...row, id: `ledger-${row.account_id}-${row.ref_id}` });
         }
-        return response([...state.ledger.values()].filter((r) => !scope || r.account_id === scope).map((r) => ({ ...r,
+        return response([...state.ledger.values()].filter(inScope).map((r) => ({ ...r,
           tradeStatus: r.detail.tradeStatus, side: r.detail.side, linkedReversal: r.detail.linkedReversal ?? null,
         })));
       }
