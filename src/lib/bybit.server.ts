@@ -2012,6 +2012,10 @@ async function changedLedgerRows(db: any, rows: LedgerInsert[]): Promise<LedgerI
           "tradeStatus:detail->>tradeStatus, side:detail->>side, linkedReversal:detail->>linkedReversal",
       )
       .in(
+        "account_id",
+        [...new Set(slice.map((r) => r.account_id).filter(Boolean))],
+      )
+      .in(
         "ref_id",
         slice.map((r) => r.ref_id),
       );
@@ -2044,8 +2048,11 @@ async function upsertLedger(rows: LedgerInsert[], assign = true, guard: LeaseGua
   // only movements inside the current cycle are mirrored/kept.
   const { currentCycleStart } = await import("./monthly-cycle.server");
   const cycleStart = currentCycleStart();
+  // A ledger movement without an owning account cannot be safely isolated.
+  // Fail closed rather than creating a globally visible/null-account row.
+  if (rows.some((r) => !r.account_id)) throw new Error("bybit_ledger_account_required");
   const clean = rows.filter(
-    (r) => r.ref_id && new Date(String(r.occurred_at)).getTime() >= cycleStart,
+    (r) => r.account_id && r.ref_id && new Date(String(r.occurred_at)).getTime() >= cycleStart,
   );
   if (!clean.length) return 0;
 
@@ -2485,9 +2492,7 @@ export async function fetchLedgerPage(opts: {
   if (isPastLastPage(error)) {
     // The list shrank under an open page (reset, archive): empty page + real total.
     const head = (await applyScope(
-      db.from("bybit_ledger").select("id", { count: "exact", head: true })
-        .gte("occurred_at", new Date(currentBybitCycle().periodStart).toISOString())
-        .lt("occurred_at", new Date(currentBybitCycle().periodEnd).toISOString()),
+      base().select("id", { count: "exact", head: true }),
       group,
       status,
     )) as { error: { message: string } | null; count: number | null };
