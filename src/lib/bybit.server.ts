@@ -86,21 +86,13 @@ async function heavyOnce<T>(key: string, cooldownMs: number, run: () => Promise<
 export async function listAccounts(): Promise<BybitAccount[]> {
   const db = await admin();
   const cols = "id, name, uid, email, created_at, sort_order, monthly_cashback";
-  // Keep shared-table isolation until independently managed account cleanup is complete.
-  // Before the provider column exists every row is a Bybit account.
-  let { data, error: listError } = await db
+  // Strict provider boundary: never fall back to accounts owned by another provider.
+  const { data, error: listError } = await db
     .from("bybit_accounts")
     .select(cols)
-    .or("provider.is.null,provider.eq.bybit")
+    .eq("provider", "bybit")
     .order("sort_order", { ascending: true })
     .order("created_at", { ascending: true });
-  if (listError && (String(listError.code) === "42703" || /provider/i.test(String(listError.message ?? "")))) {
-    ({ data, error: listError } = await db
-      .from("bybit_accounts")
-      .select(cols)
-      .order("sort_order", { ascending: true })
-      .order("created_at", { ascending: true }));
-  }
   if (listError) throw new Error("bybit_accounts_read_failed");
   // `frozen` is read separately so the list still works before the column exists.
   const frozenIds = new Map<string, string | null>();
@@ -2435,13 +2427,19 @@ export async function fetchLedgerPage(opts: {
 
   const { accountLabels } = await import("./account-labels.server");
   const nameById = await accountLabels(db);
+  // bybit_ledger is a shared physical table; this route must expose only rows
+  // whose account belongs to the Bybit domain, never null/other-provider rows.
+  const bybitAccountIds = (await listAccounts()).map((account) => account.id);
 
   const base = () => {
     const { periodStart, periodEnd } = currentBybitCycle();
     // PostgREST exposes filters only after select(), not on from().
-    const q = db.from("bybit_ledger").select("*", { count: "exact" })
+    let q = db.from("bybit_ledger").select("*", { count: "exact" })
       .gte("occurred_at", new Date(periodStart).toISOString())
       .lt("occurred_at", new Date(periodEnd).toISOString());
+    q = bybitAccountIds.length
+      ? q.in("account_id", bybitAccountIds)
+      : q.eq("account_id", "00000000-0000-0000-0000-000000000000");
     return q;
   };
 
