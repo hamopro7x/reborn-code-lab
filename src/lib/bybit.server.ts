@@ -1123,7 +1123,8 @@ const detailText = (v: unknown) => v == null ? null : String(v);
  * archived: anything older than the cycle start (00:00 UTC of the last day of
  * the month) belongs to a closed cycle and is never stored again.
  */
-async function persistCardTxns(rows: CardTxn[], accountId?: string, assign = true, guard: LeaseGuard = () => undefined): Promise<string[]> {
+async function persistCardTxns(rows: CardTxn[], accountId: string, assign = true, guard: LeaseGuard = () => undefined): Promise<string[]> {
+  if (!accountId) throw new Error("bybit_account_required");
   if (!rows.length) return [];
   try {
     const { currentCycleStart } = await import("./monthly-cycle.server");
@@ -1133,7 +1134,7 @@ async function persistCardTxns(rows: CardTxn[], accountId?: string, assign = tru
       .filter((r) => Number(r.time ?? 0) >= cycleStart)
       .map((r) => ({
         txn_id: r.id,
-        account_id: accountId ?? null,
+        account_id: accountId,
         merchant: r.merchant,
         amount: r.amount,
         currency: r.currency,
@@ -1150,7 +1151,7 @@ async function persistCardTxns(rows: CardTxn[], accountId?: string, assign = tru
     const observed = payload.map((r) => ({ ...r, observed_at: r.detail?.observedAt }));
     guard();
     const { error } = await (supabaseAdmin as any).rpc("bybit_ingest_confirmed", {
-      p_account: accountId ?? null, p_rows: observed,
+      p_account: accountId, p_rows: observed,
     });
     if (error) throw new Error(`confirmation ingest failed: ${error.message}`);
     guard();
@@ -1525,6 +1526,8 @@ async function backfillChunkLegacy(
   }
 
   const mapped = collected.map(mapCardTxn);
+  // This legacy path must never ingest into an unowned/global account.
+  if (!accountId) throw new Error("bybit_account_required");
   for (let i = 0; i < mapped.length; i += 500) {
     await persistCardTxns(mapped.slice(i, i + 500), accountId);
   }
