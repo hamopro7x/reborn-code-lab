@@ -97,7 +97,11 @@ export async function listAccounts(): Promise<BybitAccount[]> {
   // `frozen` is read separately so the list still works before the column exists.
   const frozenIds = new Map<string, string | null>();
   try {
-    const { data: fz, error } = await db.from("bybit_accounts").select("id, frozen, frozen_until").eq("frozen", true);
+    const bybitIds = (data ?? []).map((r: any) => r.id);
+    const { data: fz, error } = bybitIds.length
+      ? await db.from("bybit_accounts").select("id, frozen, frozen_until")
+          .in("id", bybitIds).eq("provider", "bybit").eq("frozen", true)
+      : { data: [], error: null };
     if (!error) {
       const expired: string[] = [];
       for (const r of (fz ?? []) as any[]) {
