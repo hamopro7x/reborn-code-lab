@@ -490,3 +490,28 @@ export const resolveBybitReversalCase = createServerFn({ method: "POST" })
     mod.clearBybitSpendCache();
     return { ok: true };
   });
+
+
+/** Admin-only, account-scoped read of the address book saved in Bybit. */
+export const listBybitWithdrawalAddresses = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { accountId: string; coin?: string; chain?: string; cursor?: string }) => {
+    const accountId = requiredId(input, "اختر حساب Bybit");
+    return {
+      accountId,
+      coin: input?.coin ? String(input.coin).trim().toUpperCase().slice(0, 20) : undefined,
+      chain: input?.chain ? String(input.chain).trim().slice(0, 40) : undefined,
+      cursor: input?.cursor ? String(input.cursor).trim().slice(0, 512) : undefined,
+    };
+  })
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const mod = await import("./bybit.server");
+    const errs = await import("./bybit-errors");
+    try {
+      return { ok: true as const, ...(await mod.listWithdrawalAddresses(data)) };
+    } catch (e) {
+      const { code, message } = errs.normalizeBybitError(e);
+      return { ok: false as const, error: message, errorCode: code, addresses: [], nextCursor: null };
+    }
+  });
