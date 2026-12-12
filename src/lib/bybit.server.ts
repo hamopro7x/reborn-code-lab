@@ -2719,7 +2719,7 @@ export async function listWithdrawalAddresses(input: {
       seenCursors.add(cursor);
     }
     const result = await call("GET", "/v5/asset/withdraw/query-address", {
-      coin, chain, limit: 100, cursor,
+      coin, chain, limit: 50, cursor,
     }, creds);
     const rawRows = Array.isArray(result?.rows) ? result.rows : [];
     for (const row of rawRows) {
@@ -2728,8 +2728,10 @@ export async function listWithdrawalAddresses(input: {
         chain: String(row?.chain ?? ""),
         address: String(row?.address ?? ""),
         tag: row?.tag == null ? "" : String(row.tag),
-        name: String(row?.addressName ?? row?.name ?? ""),
+        name: String(row?.remark ?? row?.addressName ?? row?.name ?? ""),
         addressType: row?.addressType == null ? null : Number(row.addressType),
+        status: row?.status == null ? null : Number(row.status),
+        verified: row?.verified == null ? null : Number(row.verified),
       };
       if (normalized.coin && normalized.chain && normalized.address) addresses.push(normalized);
     }
