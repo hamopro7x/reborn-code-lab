@@ -2405,7 +2405,7 @@ function BybitWithdrawalAddressBook({ accountId, accountName }: { accountId: str
     enabled: Boolean(accountId),
     retry: false,
   });
-  const rows = ((query.data as any)?.addresses ?? []) as Array<{ coin: string; chain: string; address: string; tag: string; name: string }>;
+  const rows = ((query.data as any)?.addresses ?? []) as Array<{ coin: string; chain: string; address: string; tag: string; name: string; status: number | null; verified: number | null }>;
   return (
     <section className="rounded-2xl border border-border/60 bg-card/70 p-4 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2434,6 +2434,8 @@ function BybitWithdrawalAddressBook({ accountId, accountName }: { accountId: str
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-bold text-sm">{row.coin} · {row.chain}</span>
                 {row.name ? <span className="text-xs text-muted-foreground">{row.name}</span> : null}
+                {row.status === 1 ? <span className="text-[11px] text-amber-500">موقوف مؤقتًا (24 ساعة)</span> : null}
+                {row.verified === 0 ? <span className="text-[11px] text-muted-foreground">غير موثّق</span> : null}
               </div>
               <div className="text-xs break-all font-mono" dir="ltr">{row.address}</div>
               {row.tag ? <div className="text-xs text-muted-foreground" dir="ltr">Tag / Memo: {row.tag}</div> : null}
