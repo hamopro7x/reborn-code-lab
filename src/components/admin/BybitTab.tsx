@@ -2377,7 +2377,7 @@ export function ApiKeyPanel({ onSaved }: { configured?: boolean; onSaved?: () =>
           </div>
           <div className="flex items-center justify-between gap-3">
             <p className="text-[11px] text-muted-foreground leading-5">
-              أنشئ المفتاح من Bybit → API Management بصلاحيات قراءة فقط (Wallet / Assets / Card). كل مفتاح يضيف حسابا جديدا مستقلا.
+              للقراءة العادية استخدم صلاحيات القراءة المطلوبة. لعرض دفتر عناوين السحب لهذا الحساب، يجب أن يكون المفتاح تابعًا للحساب الأساسي (Master UID) وبصلاحية Wallet → Withdraw، مع تطابق UID. لا تشارك المفتاح أو السر.
             </p>
             <Button className="rounded-xl" onClick={connect} disabled={busy}>
               {busy ? <Loader2 className="size-4 animate-spin ml-1" /> : null}
