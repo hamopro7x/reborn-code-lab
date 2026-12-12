@@ -38,3 +38,10 @@ agent/node_modules/
 .env
 selfhost/.env
 !.env.example
+
+# Secrets — block every env variant anywhere in the tree
+**/.env
+**/.env.*
+!**/.env.example
+*.pem
+*.key

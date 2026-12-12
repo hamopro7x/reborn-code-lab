@@ -22,7 +22,9 @@ export const Route = createFileRoute("/api/public/hooks/bybit-ledger-sync")({
         if (!hookSecret) {
           return json({ error: "sync_hook_not_configured" }, 503);
         }
-        if (request.headers.get("x-sync-secret") !== hookSecret) {
+        // Constant-time comparison (same helper the mail hook uses).
+        const { timingSafeEqual } = await import("@/lib/mail/crypto.server");
+        if (!timingSafeEqual(request.headers.get("x-sync-secret") ?? "", hookSecret)) {
           return json({ error: "unauthorized" }, 401);
         }
 
