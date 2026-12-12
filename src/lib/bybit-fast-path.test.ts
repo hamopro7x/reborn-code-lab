@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({
   cards: new Map<string, any>(), ledger: new Map<string, any>(), assignments: new Map<string, any>(),
   lease: null as string | null, result: {} as any, failIngest: false, failAssignment: false,
-  providerFailure: false, failKeys: false, providerCalls: 0, ledgerWrites: 0, requests: [] as URL[],
+  providerFailure: false, failKeys: false, providerCalls: 0, ledgerWrites: 0, requests: [] as URL[], linkedAt: "2026-11-28T20:00:00Z",
 }));
 
 vi.mock("@/integrations/supabase/client.server", () => ({
@@ -28,7 +28,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
         }
         return response([{ id: "ledger", paused: false }]);
       }
-      if (table === "bybit_accounts") return response(url.searchParams.has("frozen") ? [] : [{ id: "a", name: "Fixture", sort_order: 1 }]);
+      if (table === "bybit_accounts") return response(url.searchParams.has("frozen") ? [] : [{ id: "a", name: "Fixture", sort_order: 1, created_at: state.linkedAt }]);
       if (table === "bybit_account_get_keys") return state.failKeys
         ? Response.json({ message: "DB unavailable" }, { status: 503 })
         : response([{ api_key: "fixture-provider", api_secret: "fixture-secret" }]);
@@ -84,7 +84,7 @@ describe("recent provider-to-database-to-three-views integration (isolated fixtu
   beforeEach(() => {
     vi.useFakeTimers(); vi.setSystemTime(new Date("2026-11-29T00:00:00Z"));
     state.cards.clear(); state.ledger.clear(); state.assignments.clear(); state.requests.length = 0;
-    state.lease = null; state.failIngest = false; state.failAssignment = false;
+    state.lease = null; state.linkedAt = "2026-11-28T20:00:00Z"; state.failIngest = false; state.failAssignment = false;
     state.providerFailure = false; state.failKeys = false; state.providerCalls = 0; state.ledgerWrites = 0;
     vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(String(input));
@@ -97,6 +97,12 @@ describe("recent provider-to-database-to-three-views integration (isolated fixtu
     });
   });
   afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+  it("never records provider history from before the account was linked", async () => {
+    state.linkedAt = "2026-11-28T23:59:30Z"; // provider row is 23:59:00, i.e. older than the link
+    await syncAllRecent(); await vi.advanceTimersByTimeAsync(30000); await syncAllRecent();
+    expect(state.providerCalls).toBeGreaterThan(0);
+    expect(state.cards.size).toBe(0); expect(state.ledger.size).toBe(0); expect(state.assignments.size).toBe(0);
+  });
   it("archives on the first cycle, confirms at 30s, and all views read it in that eligible cycle", async () => {
     await syncAllRecent();
     expect(state.cards.size).toBe(1);

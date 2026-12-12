@@ -162,7 +162,7 @@ export function openSignaling(
         device_id: deviceId,
         viewer_id: viewerId,
         sender: "viewer",
-        payload: s as unknown as Json,
+        payload: s as unknown as NonNullable<Json>,
       });
       if (error) throw error;
     },

@@ -43,6 +43,7 @@ import { Route as ApiPublicAgentRpcFnRouteImport } from './routes/api/public/age
 import { Route as ApiPublicHooksBybitLedgerSyncRouteImport } from './routes/api/public/hooks/bybit-ledger-sync'
 import { Route as ApiPublicHooksMailSyncRouteImport } from './routes/api/public/hooks/mail-sync'
 import { Route as ApiPublicMailOauthCallbackRouteImport } from './routes/api/public/mail-oauth/callback'
+import { Route as ApiPublicTiktokOauthCallbackRouteImport } from './routes/api/public/tiktok-oauth/callback'
 import { Route as ApiPublicV1ProductsRouteImport } from './routes/api/public/v1.products'
 
 const IndexRoute = IndexRouteImport.update({
@@ -221,6 +222,12 @@ const ApiPublicMailOauthCallbackRoute =
     path: '/api/public/mail-oauth/callback',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicTiktokOauthCallbackRoute =
+  ApiPublicTiktokOauthCallbackRouteImport.update({
+    id: '/api/public/tiktok-oauth/callback',
+    path: '/api/public/tiktok-oauth/callback',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicV1ProductsRoute = ApiPublicV1ProductsRouteImport.update({
   id: '/api/public/v1/products',
   path: '/api/public/v1/products',
@@ -261,6 +268,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/bybit-ledger-sync': typeof ApiPublicHooksBybitLedgerSyncRoute
   '/api/public/hooks/mail-sync': typeof ApiPublicHooksMailSyncRoute
   '/api/public/mail-oauth/callback': typeof ApiPublicMailOauthCallbackRoute
+  '/api/public/tiktok-oauth/callback': typeof ApiPublicTiktokOauthCallbackRoute
   '/api/public/v1/products': typeof ApiPublicV1ProductsRoute
 }
 export interface FileRoutesByTo {
@@ -297,6 +305,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/bybit-ledger-sync': typeof ApiPublicHooksBybitLedgerSyncRoute
   '/api/public/hooks/mail-sync': typeof ApiPublicHooksMailSyncRoute
   '/api/public/mail-oauth/callback': typeof ApiPublicMailOauthCallbackRoute
+  '/api/public/tiktok-oauth/callback': typeof ApiPublicTiktokOauthCallbackRoute
   '/api/public/v1/products': typeof ApiPublicV1ProductsRoute
 }
 export interface FileRoutesById {
@@ -335,6 +344,7 @@ export interface FileRoutesById {
   '/api/public/hooks/bybit-ledger-sync': typeof ApiPublicHooksBybitLedgerSyncRoute
   '/api/public/hooks/mail-sync': typeof ApiPublicHooksMailSyncRoute
   '/api/public/mail-oauth/callback': typeof ApiPublicMailOauthCallbackRoute
+  '/api/public/tiktok-oauth/callback': typeof ApiPublicTiktokOauthCallbackRoute
   '/api/public/v1/products': typeof ApiPublicV1ProductsRoute
 }
 export interface FileRouteTypes {
@@ -373,6 +383,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/bybit-ledger-sync'
     | '/api/public/hooks/mail-sync'
     | '/api/public/mail-oauth/callback'
+    | '/api/public/tiktok-oauth/callback'
     | '/api/public/v1/products'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -409,6 +420,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/bybit-ledger-sync'
     | '/api/public/hooks/mail-sync'
     | '/api/public/mail-oauth/callback'
+    | '/api/public/tiktok-oauth/callback'
     | '/api/public/v1/products'
   id:
     | '__root__'
@@ -446,6 +458,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/bybit-ledger-sync'
     | '/api/public/hooks/mail-sync'
     | '/api/public/mail-oauth/callback'
+    | '/api/public/tiktok-oauth/callback'
     | '/api/public/v1/products'
   fileRoutesById: FileRoutesById
 }
@@ -482,6 +495,7 @@ export interface RootRouteChildren {
   ApiPublicHooksBybitLedgerSyncRoute: typeof ApiPublicHooksBybitLedgerSyncRoute
   ApiPublicHooksMailSyncRoute: typeof ApiPublicHooksMailSyncRoute
   ApiPublicMailOauthCallbackRoute: typeof ApiPublicMailOauthCallbackRoute
+  ApiPublicTiktokOauthCallbackRoute: typeof ApiPublicTiktokOauthCallbackRoute
   ApiPublicV1ProductsRoute: typeof ApiPublicV1ProductsRoute
 }
 
@@ -725,6 +739,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicMailOauthCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/tiktok-oauth/callback': {
+      id: '/api/public/tiktok-oauth/callback'
+      path: '/api/public/tiktok-oauth/callback'
+      fullPath: '/api/public/tiktok-oauth/callback'
+      preLoaderRoute: typeof ApiPublicTiktokOauthCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/v1/products': {
       id: '/api/public/v1/products'
       path: '/api/public/v1/products'
@@ -782,6 +803,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksBybitLedgerSyncRoute: ApiPublicHooksBybitLedgerSyncRoute,
   ApiPublicHooksMailSyncRoute: ApiPublicHooksMailSyncRoute,
   ApiPublicMailOauthCallbackRoute: ApiPublicMailOauthCallbackRoute,
+  ApiPublicTiktokOauthCallbackRoute: ApiPublicTiktokOauthCallbackRoute,
   ApiPublicV1ProductsRoute: ApiPublicV1ProductsRoute,
 }
 export const routeTree = rootRouteImport

@@ -1131,22 +1131,11 @@ async function persistCardTxns(rows: CardTxn[], accountId: string, assign = true
   if (!accountId) throw new Error("bybit_account_required");
   if (!rows.length) return [];
   try {
-    const { currentCycleStart } = await import("./monthly-cycle.server");
-    const cycleStart = currentCycleStart();
     const supabaseAdmin = await admin();
-    // A deliberate clean restart uses a durable UTC millisecond fence so the
-    // newest Bybit API page cannot repopulate transactions from before the wipe.
-    const { data: freshStartSetting, error: freshStartError } = await supabaseAdmin
-      .from("site_settings")
-      .select("value")
-      .eq("key", "bybit_fresh_start_v1")
-      .maybeSingle();
-    if (freshStartError) throw new Error("bybit_fresh_start_read_failed");
-    const configuredFreshStart = Number((freshStartSetting?.value as any)?.started_at_ms ?? 0);
-    const ingestStart = Math.max(
-      cycleStart,
-      Number.isFinite(configuredFreshStart) && configuredFreshStart > 0 ? configuredFreshStart : cycleStart,
-    );
+    // Shared floor: cycle start, durable fresh-start fence and the moment this
+    // account was linked, so Bybit's older history can never be recorded.
+    const { loadIngestFloors } = await import("./bybit-ingest-floor.server");
+    const ingestStart = (await loadIngestFloors(supabaseAdmin, [accountId])).get(accountId) ?? Number.POSITIVE_INFINITY;
     let payload: any[] = rows
       .filter((r) => Number(r.time ?? 0) >= ingestStart)
       .map((r) => ({
@@ -2070,28 +2059,17 @@ async function changedLedgerRows(db: any, rows: LedgerInsert[]): Promise<LedgerI
 async function upsertLedger(rows: LedgerInsert[], assign = true, guard: LeaseGuard = () => undefined) {
   // Central + internal transactions follow the same monthly cycle as spend:
   // only movements inside the current cycle are mirrored/kept.
-  const { currentCycleStart } = await import("./monthly-cycle.server");
-  const cycleStart = currentCycleStart();
   const db = await admin();
-  // Apply the same durable clean-restart boundary to every ledger source:
-  // cards mirrored from the archive, on-chain, internal transfers and P2P.
-  // Fail closed if the boundary cannot be read; never repopulate pre-reset rows.
-  const { data: freshStartSetting, error: freshStartError } = await db
-    .from("site_settings")
-    .select("value")
-    .eq("key", "bybit_fresh_start_v1")
-    .maybeSingle();
-  if (freshStartError) throw new Error("bybit_fresh_start_read_failed");
-  const configuredFreshStart = Number((freshStartSetting?.value as any)?.started_at_ms ?? 0);
-  const ingestStart = Math.max(
-    cycleStart,
-    Number.isFinite(configuredFreshStart) && configuredFreshStart > 0 ? configuredFreshStart : cycleStart,
-  );
+  // Same per-account floor for every ledger source (cards, on-chain, transfers, P2P).
+  // Fail closed if a boundary cannot be read; never repopulate older rows.
+  const { loadIngestFloors } = await import("./bybit-ingest-floor.server");
+  const floors = await loadIngestFloors(db, rows.map((r) => String(r.account_id ?? "")));
   // A ledger movement without an owning account cannot be safely isolated.
   // Fail closed rather than creating a globally visible/null-account row.
   if (rows.some((r) => !r.account_id)) throw new Error("bybit_ledger_account_required");
   const clean = rows.filter(
-    (r) => r.account_id && r.ref_id && new Date(String(r.occurred_at)).getTime() >= ingestStart,
+    (r) => r.account_id && r.ref_id &&
+      new Date(String(r.occurred_at)).getTime() >= (floors.get(String(r.account_id)) ?? Number.POSITIVE_INFINITY),
   );
   if (!clean.length) return 0;
 
