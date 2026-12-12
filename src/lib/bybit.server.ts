@@ -2655,3 +2655,47 @@ export async function resumeCardFollowup(guard: LeaseGuard = () => undefined) {
   const { error: saveError } = await db.from("site_settings").upsert({ key: "bybit-confirm-followup-v1", value: { cycle, accountId: accounts[index % accounts.length]?.id, type, page } }, { onConflict: "key" });
   if (saveError) throw new Error(saveError.message);
 }
+
+
+/**
+ * Reads the withdrawal address book belonging to one specific Bybit account.
+ * The account-scoped credentials are mandatory; never fall back to global keys.
+ * This is intentionally read-only. A withdrawal must revalidate the selected
+ * destination against a fresh address-book response immediately before submit.
+ */
+export async function listWithdrawalAddresses(input: {
+  accountId: string;
+  coin?: string;
+  chain?: string;
+  cursor?: string;
+}) {
+  const accountId = String(input?.accountId ?? "").trim();
+  if (!/^[0-9a-f-]{36}$/i.test(accountId)) throw new Error("BYBIT_ACCOUNT_REQUIRED");
+  const coin = input.coin ? String(input.coin).trim().toUpperCase() : undefined;
+  const chain = input.chain ? String(input.chain).trim() : undefined;
+  if (coin && !/^[A-Z0-9]{2,20}$/.test(coin)) throw new Error("INVALID_COIN");
+  if (chain && chain.length > 40) throw new Error("INVALID_CHAIN");
+  const cursor = input.cursor ? String(input.cursor).trim() : undefined;
+  if (cursor && cursor.length > 512) throw new Error("INVALID_CURSOR");
+
+  const creds = await getCreds(accountId);
+  const result = await call("GET", "/v5/asset/withdraw/query-address", {
+    coin, chain, limit: 100, cursor,
+  }, creds);
+
+  const rawRows = Array.isArray(result?.rows) ? result.rows : [];
+  const addresses = rawRows.map((row: any) => ({
+    coin: String(row?.coin ?? "").toUpperCase(),
+    chain: String(row?.chain ?? ""),
+    address: String(row?.address ?? ""),
+    tag: row?.tag == null ? "" : String(row.tag),
+    name: String(row?.addressName ?? row?.name ?? ""),
+    addressType: row?.addressType == null ? null : Number(row.addressType),
+  })).filter((row: any) => row.coin && row.chain && row.address);
+
+  return {
+    accountId,
+    addresses,
+    nextCursor: result?.nextPageCursor ? String(result.nextPageCursor) : null,
+  };
+}
