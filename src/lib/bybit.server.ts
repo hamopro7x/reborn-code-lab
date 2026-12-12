@@ -221,8 +221,11 @@ export async function createAccount(key: string, secret: string, userId: string,
 
 export async function deleteAccount(accountId: string) {
   const db = await admin();
-  const { error } = await db.from("bybit_accounts").delete().eq("id", accountId);
-  if (error) throw new Error(error.message);
+  const { data, error } = await db.rpc("delete_bybit_account", {
+    p_account_id: accountId,
+  });
+  if (error) throw new Error(error.message || "تعذر حذف حساب Bybit");
+  if (data !== true) throw new Error("الحساب غير موجود أو تم حذفه بالفعل");
 }
 
 async function dbCreds(): Promise<Creds | null> {

@@ -375,14 +375,19 @@ export function BybitTab({ isAdmin }: { isAdmin: boolean }) {
       toast.success("تمت إضافة الحساب");
       setAddOpen(false);
       qc.invalidateQueries({ queryKey: ["bybit-accounts"] });
+      qc.invalidateQueries({ queryKey: ["bybit-card"] });
+      qc.invalidateQueries({ queryKey: ["bybit-overview"] });
     },
     onError: (e: any) => setAddError({ message: e?.message || "تعذر ربط الحساب" }),
   });
   const removeAccount = useMutation({
     mutationFn: (data: { id: string }) => removeFn({ data }),
     onSuccess: () => {
-      toast.success("تم حذف الحساب");
+      toast.success("تم حذف الحساب بالكامل");
       qc.invalidateQueries({ queryKey: ["bybit-accounts"] });
+      qc.invalidateQueries({ queryKey: ["bybit-card"] });
+      qc.invalidateQueries({ queryKey: ["bybit-overview"] });
+      if (selected) setSelected(null);
     },
     onError: (e: any) => toast.error(e?.message || "فشل حذف الحساب"),
   });
@@ -469,7 +474,12 @@ export function BybitTab({ isAdmin }: { isAdmin: boolean }) {
               index={i}
               isAdmin={isAdmin}
               onOpen={() => setSelected(a.id)}
-              onDelete={() => removeAccount.mutate({ id: a.id })}
+              onDelete={() => {
+        const confirmed = window.confirm(
+          `هل أنت متأكد من حذف حساب "${a.name}" بالكامل؟ سيتم حذف بطاقاته ومعاملاته وسجلات المزامنة التابعة له، ولا يمكن التراجع عن ذلك.`,
+        );
+        if (confirmed) removeAccount.mutate({ id: a.id });
+      }}
               onEdit={() => setEditAccount(a)}
               onToggleFreeze={() => (a.frozen ? freezeAccount.mutate({ id: a.id, frozen: false }) : setFreezeTarget(a))}
               onFreezeExpired={() => qc.invalidateQueries({ queryKey: ["bybit-accounts"] })}
