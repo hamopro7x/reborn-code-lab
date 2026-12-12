@@ -77,7 +77,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
   } }),
 }));
 
-import { syncAllRecent, fetchLedgerPage, fetchCardTxnsPage } from "./bybit.server";
+import { syncAllRecent, fetchLedgerPage, fetchCardTxnsPage, fetchP2P } from "./bybit.server";
 import { workTable } from "./work.server";
 
 describe("recent provider-to-database-to-three-views integration (isolated fixture)", () => {
@@ -102,6 +102,17 @@ describe("recent provider-to-database-to-three-views integration (isolated fixtu
     await syncAllRecent(); await vi.advanceTimersByTimeAsync(30000); await syncAllRecent();
     expect(state.providerCalls).toBeGreaterThan(0);
     expect(state.cards.size).toBe(0); expect(state.ledger.size).toBe(0); expect(state.assignments.size).toBe(0);
+  });
+  it("hides live provider orders from before the account was linked", async () => {
+    state.linkedAt = "2026-11-28T23:00:00Z";
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+      if (!String(input).startsWith("https://api.bybit.com/v5/p2p/order/simplifyList")) throw new Error("unexpected external request in test");
+      return Response.json({ retCode: 0, ret_code: 0, result: { items: [
+        { id: "old", side: 1, amount: "5", createDate: String(Date.parse("2026-11-28T22:59:00Z")) },
+        { id: "new", side: 1, amount: "5", createDate: String(Date.parse("2026-11-28T23:30:00Z")) },
+      ] } });
+    });
+    expect((await fetchP2P("a")).map((row) => row.id)).toEqual(["new"]);
   });
   it("archives on the first cycle, confirms at 30s, and all views read it in that eligible cycle", async () => {
     await syncAllRecent();

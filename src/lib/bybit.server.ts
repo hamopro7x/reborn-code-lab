@@ -1579,6 +1579,16 @@ const p2pStatus = (s: unknown) => {
   return "قيد التنفيذ";
 };
 
+/** Live provider rows shown on screen obey the same floor as saved rows:
+ * nothing from before this account was linked is ever displayed. */
+async function sinceLinked<T extends { time: number }>(rows: T[], accountId?: string): Promise<T[]> {
+  const inCycle = currentBybitRows(rows);
+  if (!accountId || !inCycle.length) return inCycle;
+  const { loadIngestFloors } = await import("./bybit-ingest-floor.server");
+  const floor = (await loadIngestFloors(await admin(), [accountId])).get(accountId) ?? Number.POSITIVE_INFINITY;
+  return inCycle.filter((row) => row.time >= floor);
+}
+
 export async function fetchP2P(accountId?: string): Promise<P2PRow[]> {
   const creds = await getCreds(accountId);
   const out: P2PRow[] = [];
@@ -1608,7 +1618,7 @@ export async function fetchP2P(accountId?: string): Promise<P2PRow[]> {
     }
     if (items.length < 30) break;
   }
-  return currentBybitRows(out).sort((a, b) => b.time - a.time);
+  return (await sinceLinked(out, accountId)).sort((a, b) => b.time - a.time);
 }
 
 const wdStatus = (s: unknown) => {
@@ -1654,7 +1664,7 @@ export async function fetchOnChain(accountId?: string): Promise<{ deposits: Asse
         }))
       : [];
 
-  return { deposits: currentBybitRows(deposits), withdrawals: currentBybitRows(withdrawals) };
+  return { deposits: await sinceLinked(deposits, accountId), withdrawals: await sinceLinked(withdrawals, accountId) };
 }
 
 export async function fetchInternal(accountId?: string): Promise<{ deposits: AssetRow[]; withdrawals: AssetRow[] }> {
@@ -1694,7 +1704,7 @@ export async function fetchInternal(accountId?: string): Promise<{ deposits: Ass
         }))
       : [];
 
-  return { deposits: currentBybitRows(deposits), withdrawals: currentBybitRows(withdrawals) };
+  return { deposits: await sinceLinked(deposits, accountId), withdrawals: await sinceLinked(withdrawals, accountId) };
 }
 
 export type BybitCard = {
