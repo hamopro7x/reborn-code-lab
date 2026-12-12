@@ -2658,6 +2658,32 @@ export async function resumeCardFollowup(guard: LeaseGuard = () => undefined) {
 
 
 /**
+ * Fail closed unless the selected account's stored UID matches a writable
+ * master-UID API key that explicitly has Wallet -> Withdraw permission.
+ * Bybit documents /v5/asset/withdraw/create as master-UID-key only.
+ */
+async function assertMasterWithdrawalKey(accountId: string, creds: Creds) {
+  const db = await admin();
+  const { data: account, error } = await db
+    .from("bybit_accounts")
+    .select("uid, provider")
+    .eq("id", accountId)
+    .maybeSingle();
+  if (error || !account) throw new Error("BYBIT_ACCOUNT_NOT_FOUND");
+  if (account.provider && account.provider !== "bybit") throw new Error("BYBIT_ACCOUNT_PROVIDER_MISMATCH");
+  if (!account.uid) throw new Error("BYBIT_ACCOUNT_UID_MISSING");
+
+  const info = await call("GET", "/v5/user/query-api", {}, creds);
+  if (info?.isMaster !== true) throw new Error("BYBIT_MASTER_UID_KEY_REQUIRED");
+  if (String(info?.userID ?? "") !== String(account.uid)) throw new Error("BYBIT_ACCOUNT_UID_MISMATCH");
+  const walletPermissions = Array.isArray(info?.permissions?.Wallet) ? info.permissions.Wallet : [];
+  if (Number(info?.readOnly) !== 0 || !walletPermissions.includes("Withdraw")) {
+    throw new Error("BYBIT_WITHDRAW_PERMISSION_REQUIRED");
+  }
+  return { uid: String(info.userID) };
+}
+
+/**
  * Reads the withdrawal address book belonging to one specific Bybit account.
  * The account-scoped credentials are mandatory; never fall back to global keys.
  * This is intentionally read-only. A withdrawal must revalidate the selected
@@ -2679,6 +2705,7 @@ export async function listWithdrawalAddresses(input: {
   if (cursor && cursor.length > 512) throw new Error("INVALID_CURSOR");
 
   const creds = await getCreds(accountId);
+  await assertMasterWithdrawalKey(accountId, creds);
   const result = await call("GET", "/v5/asset/withdraw/query-address", {
     coin, chain, limit: 100, cursor,
   }, creds);
