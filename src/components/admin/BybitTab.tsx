@@ -12,7 +12,7 @@ import {
   getBybitOverview, getBybitCardTxns, syncAllBybitCardTxns, getBybitOnChain, getBybitInternal, getBybitP2P,
   getBybitCards,
   createBybitCard, deleteBybitCard, updateBybitCard, getBybitAccountInfo, saveBybitAccountInfo,
-  listBybitAccounts, addBybitAccount, removeBybitAccount, updateBybitAccount, reorderBybitAccounts,
+  listBybitAccounts, addBybitAccount, removeBybitAccount, updateBybitAccount, reorderBybitAccounts, listBybitWithdrawalAddresses,
 } from "@/lib/bybit.functions";
 import { formatDateTime } from "@/lib/format";
 import { BybitDocsCard } from "@/components/admin/BybitDocs";
@@ -1051,10 +1051,10 @@ function BybitAccountView({ isAdmin, accountId, accountName, onBack }: { isAdmin
   // (إضافة/حذف حساب، مفاتيح API، التحويل، تعديل البطاقات وبيانات الحساب)
   // محكومة بـ isAdmin في مكانها.
   const show = (_k: "balance" | "spend" | "txns" | "onchain" | "internal" | "cards" | "account" | "docs") => true;
-  const [tab, setTab] = useUiState<"card" | "onchain" | "internal" | "p2p">("bybit", "tab", "card");
+  const [tab, setTab] = useUiState<"card" | "onchain" | "internal" | "p2p" | "withdraw">("bybit", "tab", "card");
   useEffect(() => {
     const saved = typeof window !== "undefined" ? window.localStorage.getItem(TAB_KEY) : null;
-    if (saved === "card" || saved === "onchain" || saved === "internal" || saved === "p2p") setTab(saved);
+    if (saved === "card" || saved === "onchain" || saved === "internal" || saved === "p2p" || saved === "withdraw") setTab(saved);
   }, []);
   useEffect(() => {
     if (typeof window !== "undefined") window.localStorage.setItem(TAB_KEY, tab);
@@ -1236,12 +1236,14 @@ function BybitAccountView({ isAdmin, accountId, accountName, onBack }: { isAdmin
         {show("onchain") && <Chip active={tab === "onchain"} onClick={() => setTab("onchain")}>السحب والإيداع الخارجي</Chip>}
         {show("internal") && <Chip active={tab === "internal"} onClick={() => setTab("internal")}>السحب والإيداع الداخلي</Chip>}
         {show("txns") && <Chip active={tab === "p2p"} onClick={() => setTab("p2p")}>طلبات P2P</Chip>}
+        {isAdmin && <Chip active={tab === "withdraw"} onClick={() => setTab("withdraw")}>دفتر عناوين السحب</Chip>}
       </div>
 
       {tab === "card" && show("txns") && <CardTable accountId={accountId} />}
       {tab === "onchain" && show("onchain") && <AssetTable q={chain} title="" icon inChip="الاستلام" outChip="التحويل على السلسلة" showAddress={false} hideFeeOnDeposit />}
       {tab === "internal" && show("internal") && <AssetTable q={internal} title="" inChip="إيداع" outChip="سحب" showAddress hideChain />}
       {tab === "p2p" && show("txns") && <P2PTable q={p2p} />}
+      {tab === "withdraw" && isAdmin && <BybitWithdrawalAddressBook accountId={accountId} accountName={accountName} />}
       </>
       )}
     </div>
@@ -2375,7 +2377,7 @@ export function ApiKeyPanel({ onSaved }: { configured?: boolean; onSaved?: () =>
           </div>
           <div className="flex items-center justify-between gap-3">
             <p className="text-[11px] text-muted-foreground leading-5">
-              أنشئ المفتاح من Bybit → API Management بصلاحيات قراءة فقط (Wallet / Assets / Card). كل مفتاح يضيف حسابا جديدا مستقلا.
+              للقراءة العادية استخدم صلاحيات القراءة المطلوبة. لعرض دفتر عناوين السحب لهذا الحساب، يجب أن يكون المفتاح تابعًا للحساب الأساسي (Master UID) وبصلاحية Wallet → Withdraw، مع تطابق UID. لا تشارك المفتاح أو السر.
             </p>
             <Button className="rounded-xl" onClick={connect} disabled={busy}>
               {busy ? <Loader2 className="size-4 animate-spin ml-1" /> : null}
@@ -2390,3 +2392,58 @@ export function ApiKeyPanel({ onSaved }: { configured?: boolean; onSaved?: () =>
 
 
 
+
+
+/** Displays only destinations already saved in the selected Bybit account. */
+function BybitWithdrawalAddressBook({ accountId, accountName }: { accountId: string; accountName: string }) {
+  const readFn = useServerFn(listBybitWithdrawalAddresses);
+  const [coin, setCoin] = useState("");
+  const [chain, setChain] = useState("");
+  const query = useQuery({
+    queryKey: ["bybit-withdraw-addresses", accountId, coin, chain],
+    queryFn: () => readFn({ data: { accountId, coin: coin || undefined, chain: chain || undefined } }),
+    enabled: Boolean(accountId),
+    retry: false,
+  });
+  const rows = ((query.data as any)?.addresses ?? []) as Array<{ coin: string; chain: string; address: string; tag: string; name: string; status: number | null; verified: number | null }>;
+  return (
+    <section className="rounded-2xl border border-border/60 bg-card/70 p-4 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div className="font-black text-sm">دفتر عناوين السحب المحفوظة في Bybit</div>
+          <div className="text-xs text-muted-foreground mt-1">{accountName} · قراءة مباشرة من الحساب المحدد</div>
+        </div>
+        <Button size="sm" variant="secondary" className="rounded-xl" onClick={() => query.refetch()} disabled={query.isFetching}>
+          {query.isFetching ? <Loader2 className="size-4 animate-spin ml-1" /> : <RefreshCw className="size-4 ml-1" />} تحديث العناوين
+        </Button>
+      </div>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <Field label="تصفية العملة">
+          <Input dir="ltr" value={coin} onChange={(e) => setCoin(e.target.value.toUpperCase())} placeholder="مثال: USDT" className="rounded-xl" />
+        </Field>
+        <Field label="تصفية الشبكة">
+          <Input dir="ltr" value={chain} onChange={(e) => setChain(e.target.value)} placeholder="مثال: TRC20" className="rounded-xl" />
+        </Field>
+      </div>
+      {query.isLoading ? <Empty text="جاري تحميل العناوين المحفوظة..." /> :
+        (query.data as any)?.ok === false ? <p className="text-sm text-destructive">{(query.data as any)?.error ?? "تعذر قراءة دفتر العناوين. تأكد من صلاحيات API."}</p> :
+        rows.length === 0 ? <Empty text="لا توجد عناوين محفوظة مطابقة في حساب Bybit ده." /> :
+        <div className="space-y-2">
+          {rows.map((row, i) => (
+            <div key={row.coin + row.chain + row.address + row.tag + i} className="rounded-xl border border-border/50 bg-background/50 p-3 space-y-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-bold text-sm">{row.coin} · {row.chain}</span>
+                {row.name ? <span className="text-xs text-muted-foreground">{row.name}</span> : null}
+                {row.status === 1 ? <span className="text-[11px] text-amber-500">موقوف مؤقتًا (24 ساعة)</span> : null}
+                {row.verified === 0 ? <span className="text-[11px] text-muted-foreground">غير موثّق</span> : null}
+              </div>
+              <div className="text-xs break-all font-mono" dir="ltr">{row.address}</div>
+              {row.tag ? <div className="text-xs text-muted-foreground" dir="ltr">Tag / Memo: {row.tag}</div> : null}
+            </div>
+          ))}
+        </div>
+      }
+      <p className="text-[11px] leading-5 text-muted-foreground">العناوين هنا للعرض والاختيار فقط. لا يمكن إضافة عنوان من MG Pro؛ أضف العنوان أولًا من دفتر العناوين داخل Bybit. لم يتم تنفيذ أي سحب.</p>
+    </section>
+  );
+}

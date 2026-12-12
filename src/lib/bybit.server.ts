@@ -2655,3 +2655,93 @@ export async function resumeCardFollowup(guard: LeaseGuard = () => undefined) {
   const { error: saveError } = await db.from("site_settings").upsert({ key: "bybit-confirm-followup-v1", value: { cycle, accountId: accounts[index % accounts.length]?.id, type, page } }, { onConflict: "key" });
   if (saveError) throw new Error(saveError.message);
 }
+
+
+/**
+ * Fail closed unless the selected account's stored UID matches a writable
+ * master-UID API key that explicitly has Wallet -> Withdraw permission.
+ * Bybit documents /v5/asset/withdraw/create as master-UID-key only.
+ */
+async function assertMasterWithdrawalKey(accountId: string, creds: Creds) {
+  const db = await admin();
+  const { data: account, error } = await db
+    .from("bybit_accounts")
+    .select("uid, provider")
+    .eq("id", accountId)
+    .maybeSingle();
+  if (error || !account) throw new Error("BYBIT_ACCOUNT_NOT_FOUND");
+  if (account.provider && account.provider !== "bybit") throw new Error("BYBIT_ACCOUNT_PROVIDER_MISMATCH");
+  if (!account.uid) throw new Error("BYBIT_ACCOUNT_UID_MISSING");
+
+  const info = await call("GET", "/v5/user/query-api", {}, creds);
+  if (info?.isMaster !== true) throw new Error("BYBIT_MASTER_UID_KEY_REQUIRED");
+  if (String(info?.userID ?? "") !== String(account.uid)) throw new Error("BYBIT_ACCOUNT_UID_MISMATCH");
+  const walletPermissions = Array.isArray(info?.permissions?.Wallet) ? info.permissions.Wallet : [];
+  if (Number(info?.readOnly) !== 0 || !walletPermissions.includes("Withdraw")) {
+    throw new Error("BYBIT_WITHDRAW_PERMISSION_REQUIRED");
+  }
+  return { uid: String(info.userID) };
+}
+
+/**
+ * Reads the withdrawal address book belonging to one specific Bybit account.
+ * The account-scoped credentials are mandatory; never fall back to global keys.
+ * This is intentionally read-only. A withdrawal must revalidate the selected
+ * destination against a fresh address-book response immediately before submit.
+ */
+export async function listWithdrawalAddresses(input: {
+  accountId: string;
+  coin?: string;
+  chain?: string;
+  cursor?: string;
+}) {
+  const accountId = String(input?.accountId ?? "").trim();
+  if (!/^[0-9a-f-]{36}$/i.test(accountId)) throw new Error("BYBIT_ACCOUNT_REQUIRED");
+  const coin = input.coin ? String(input.coin).trim().toUpperCase() : undefined;
+  const chain = input.chain ? String(input.chain).trim() : undefined;
+  if (coin && !/^[A-Z0-9]{2,20}$/.test(coin)) throw new Error("INVALID_COIN");
+  if (chain && chain.length > 40) throw new Error("INVALID_CHAIN");
+  const initialCursor = input.cursor ? String(input.cursor).trim() : undefined;
+  if (initialCursor && initialCursor.length > 512) throw new Error("INVALID_CURSOR");
+
+  const creds = await getCreds(accountId);
+  await assertMasterWithdrawalKey(accountId, creds);
+
+  // Walk every page so the admin sees the complete saved address book.
+  // A hard page cap and cursor-cycle check fail closed on malformed provider pagination.
+  const addresses: Array<{ coin: string; chain: string; address: string; tag: string; name: string; addressType: number | null }> = [];
+  const seenCursors = new Set<string>();
+  let cursor = initialCursor;
+  let pages = 0;
+  while (true) {
+    if (cursor) {
+      if (seenCursors.has(cursor)) throw new Error("BYBIT_ADDRESS_CURSOR_CYCLE");
+      seenCursors.add(cursor);
+    }
+    const result = await call("GET", "/v5/asset/withdraw/query-address", {
+      coin, chain, limit: 50, cursor,
+    }, creds);
+    const rawRows = Array.isArray(result?.rows) ? result.rows : [];
+    for (const row of rawRows) {
+      const normalized = {
+        coin: String(row?.coin ?? "").toUpperCase(),
+        chain: String(row?.chain ?? ""),
+        address: String(row?.address ?? ""),
+        tag: row?.tag == null ? "" : String(row.tag),
+        name: String(row?.remark ?? row?.addressName ?? row?.name ?? ""),
+        addressType: row?.addressType == null ? null : Number(row.addressType),
+        status: row?.status == null ? null : Number(row.status),
+        verified: row?.verified == null ? null : Number(row.verified),
+      };
+      if (normalized.coin && normalized.chain && normalized.address) addresses.push(normalized);
+    }
+    const next = result?.nextPageCursor ? String(result.nextPageCursor) : "";
+    if (!next) break;
+    if (next.length > 512) throw new Error("INVALID_CURSOR");
+    cursor = next;
+    pages++;
+    if (pages >= 100) throw new Error("BYBIT_ADDRESS_PAGE_LIMIT");
+  }
+
+  return { accountId, addresses, nextCursor: null };
+}
