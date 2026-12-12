@@ -18,6 +18,21 @@ export type BybitError = { code: BybitErrorCode; message: string; raw: string };
 
 const RULES: Array<{ code: BybitErrorCode; test: RegExp; message: string }> = [
   {
+    code: "MASTER_UID_REQUIRED",
+    test: /BYBIT_MASTER_UID_KEY_REQUIRED/,
+    message: "مفتاح API ده مش تابع للحساب الأساسي (Master UID). السحب لازم يتم بمفتاح الحساب الأساسي.",
+  },
+  {
+    code: "WITHDRAW_PERMISSION_REQUIRED",
+    test: /BYBIT_WITHDRAW_PERMISSION_REQUIRED/,
+    message: "مفتاح API لازم يكون قراءة وكتابة، مع تفعيل صلاحية Wallet → Withdraw من Bybit.",
+  },
+  {
+    code: "ACCOUNT_UID_MISMATCH",
+    test: /BYBIT_ACCOUNT_UID_MISMATCH|BYBIT_ACCOUNT_UID_MISSING/,
+    message: "معرّف الحساب في MG Pro لا يطابق الحساب المرتبط بمفتاح API في Bybit. أوقفنا العملية للحماية.",
+  },
+  {
     code: "ACCOUNT_KEYS_MISSING",
     test: /BYBIT_ACCOUNT_KEYS_MISSING/,
     message: "لا توجد مفاتيح API محفوظة لهذا الحساب. أضِف مفتاح API الخاص به من قسم «مفتاح API».",
