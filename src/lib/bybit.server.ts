@@ -2701,28 +2701,45 @@ export async function listWithdrawalAddresses(input: {
   const chain = input.chain ? String(input.chain).trim() : undefined;
   if (coin && !/^[A-Z0-9]{2,20}$/.test(coin)) throw new Error("INVALID_COIN");
   if (chain && chain.length > 40) throw new Error("INVALID_CHAIN");
-  const cursor = input.cursor ? String(input.cursor).trim() : undefined;
-  if (cursor && cursor.length > 512) throw new Error("INVALID_CURSOR");
+  const initialCursor = input.cursor ? String(input.cursor).trim() : undefined;
+  if (initialCursor && initialCursor.length > 512) throw new Error("INVALID_CURSOR");
 
   const creds = await getCreds(accountId);
   await assertMasterWithdrawalKey(accountId, creds);
-  const result = await call("GET", "/v5/asset/withdraw/query-address", {
-    coin, chain, limit: 100, cursor,
-  }, creds);
 
-  const rawRows = Array.isArray(result?.rows) ? result.rows : [];
-  const addresses = rawRows.map((row: any) => ({
-    coin: String(row?.coin ?? "").toUpperCase(),
-    chain: String(row?.chain ?? ""),
-    address: String(row?.address ?? ""),
-    tag: row?.tag == null ? "" : String(row.tag),
-    name: String(row?.addressName ?? row?.name ?? ""),
-    addressType: row?.addressType == null ? null : Number(row.addressType),
-  })).filter((row: any) => row.coin && row.chain && row.address);
+  // Walk every page so the admin sees the complete saved address book.
+  // A hard page cap and cursor-cycle check fail closed on malformed provider pagination.
+  const addresses: Array<{ coin: string; chain: string; address: string; tag: string; name: string; addressType: number | null }> = [];
+  const seenCursors = new Set<string>();
+  let cursor = initialCursor;
+  let pages = 0;
+  while (true) {
+    if (cursor) {
+      if (seenCursors.has(cursor)) throw new Error("BYBIT_ADDRESS_CURSOR_CYCLE");
+      seenCursors.add(cursor);
+    }
+    const result = await call("GET", "/v5/asset/withdraw/query-address", {
+      coin, chain, limit: 100, cursor,
+    }, creds);
+    const rawRows = Array.isArray(result?.rows) ? result.rows : [];
+    for (const row of rawRows) {
+      const normalized = {
+        coin: String(row?.coin ?? "").toUpperCase(),
+        chain: String(row?.chain ?? ""),
+        address: String(row?.address ?? ""),
+        tag: row?.tag == null ? "" : String(row.tag),
+        name: String(row?.addressName ?? row?.name ?? ""),
+        addressType: row?.addressType == null ? null : Number(row.addressType),
+      };
+      if (normalized.coin && normalized.chain && normalized.address) addresses.push(normalized);
+    }
+    const next = result?.nextPageCursor ? String(result.nextPageCursor) : "";
+    if (!next) break;
+    if (next.length > 512) throw new Error("INVALID_CURSOR");
+    cursor = next;
+    pages++;
+    if (pages >= 100) throw new Error("BYBIT_ADDRESS_PAGE_LIMIT");
+  }
 
-  return {
-    accountId,
-    addresses,
-    nextCursor: result?.nextPageCursor ? String(result.nextPageCursor) : null,
-  };
+  return { accountId, addresses, nextCursor: null };
 }
