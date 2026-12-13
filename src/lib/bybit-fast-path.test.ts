@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({
   cards: new Map<string, any>(), ledger: new Map<string, any>(), assignments: new Map<string, any>(),
   lease: null as string | null, result: {} as any, failIngest: false, failAssignment: false,
-  providerFailure: false, failKeys: false, providerCalls: 0, ledgerWrites: 0, requests: [] as URL[], linkedAt: "2026-11-28T20:00:00Z",
+  providerFailure: false, failKeys: false, providerCalls: 0, ledgerWrites: 0, requests: [] as URL[], linkedAt: "2026-11-28T20:00:00Z", cursor: null as any,
 }));
 
 vi.mock("@/integrations/supabase/client.server", () => ({
@@ -43,6 +43,10 @@ vi.mock("@/integrations/supabase/client.server", () => ({
         }
         return Response.json(null);
       }
+      if (table === "site_settings") {
+        if (init?.method === "POST") state.cursor = (Array.isArray(body) ? body[0] : body).value;
+        return response(state.cursor ? [{ value: state.cursor }] : []);
+      }
       if (table === "work_shifts") return response([{ id: "shift", user_id: "employee", started_at: "2026-11-28T20:00:00Z" }]);
       const accountFilter = url.searchParams.get("account_id");
       const accountIds = accountFilter?.startsWith("eq.")
@@ -77,14 +81,14 @@ vi.mock("@/integrations/supabase/client.server", () => ({
   } }),
 }));
 
-import { syncAllRecent, fetchLedgerPage, fetchCardTxnsPage, fetchP2P } from "./bybit.server";
+import { syncAllRecent, fetchLedgerPage, fetchCardTxnsPage, fetchP2P, resumeCardFollowup } from "./bybit.server";
 import { workTable } from "./work.server";
 
 describe("recent provider-to-database-to-three-views integration (isolated fixture)", () => {
   beforeEach(() => {
     vi.useFakeTimers(); vi.setSystemTime(new Date("2026-11-29T00:00:00Z"));
     state.cards.clear(); state.ledger.clear(); state.assignments.clear(); state.requests.length = 0;
-    state.lease = null; state.linkedAt = "2026-11-28T20:00:00Z"; state.failIngest = false; state.failAssignment = false;
+    state.cursor = null; state.lease = null; state.linkedAt = "2026-11-28T20:00:00Z"; state.failIngest = false; state.failAssignment = false;
     state.providerFailure = false; state.failKeys = false; state.providerCalls = 0; state.ledgerWrites = 0;
     vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(String(input));
@@ -153,6 +157,15 @@ describe("recent provider-to-database-to-three-views integration (isolated fixtu
     state.failAssignment = false;
     await syncAllRecent();
     expect(state.assignments.size).toBe(1); expect(state.ledgerWrites).toBe(1);
+  });
+  it("a failing history page never pins the follow-up walk in place", async () => {
+    state.providerFailure = true;
+    await expect(resumeCardFollowup()).rejects.toThrow();
+    expect(state.cursor).toMatchObject({ accountId: "a", type: 1, page: 1 });
+    state.providerFailure = false;
+    await resumeCardFollowup();
+    expect(state.cursor).toMatchObject({ accountId: "a", type: 1, page: 2 });
+    expect(state.cards.size).toBe(1);
   });
   it("does not confuse a timed-out credential read with an unconfigured account", async () => {
     state.failKeys = true;

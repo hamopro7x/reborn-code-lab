@@ -2637,6 +2637,7 @@ export async function resumeCardFollowup(guard: LeaseGuard = () => undefined) {
   if (type >= CARD_QUERY_TYPES.length) type = 0;
   const account = accounts[index];
   if (!account) return;
+  let failure: unknown;
   if (!(await bybitConfigured(account.id))) { index++; type=0; page=1; }
   else {
     try {
@@ -2648,7 +2649,9 @@ export async function resumeCardFollowup(guard: LeaseGuard = () => undefined) {
         (Number(result.totalCount) > 0 && page*100 >= Number(result.totalCount));
       if (exhausted) { type++; page=1; } else page++;
     } catch (e) {
-      if (!isUnsupportedCardTypeError(e)) throw e;
+      // A page that keeps failing must not pin the walk on one account forever:
+      // move on, report the failure, and retry that page on the next round.
+      if (!isUnsupportedCardTypeError(e)) failure = e;
       type++; page=1;
     }
     if (type >= CARD_QUERY_TYPES.length) { index++; type=0; }
@@ -2656,4 +2659,5 @@ export async function resumeCardFollowup(guard: LeaseGuard = () => undefined) {
   guard();
   const { error: saveError } = await db.from("site_settings").upsert({ key: "bybit-confirm-followup-v1", value: { cycle, accountId: accounts[index % accounts.length]?.id, type, page } }, { onConflict: "key" });
   if (saveError) throw new Error(saveError.message);
+  if (failure) throw failure;
 }
