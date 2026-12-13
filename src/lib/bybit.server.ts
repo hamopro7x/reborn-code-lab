@@ -801,6 +801,7 @@ async function computeSpendUncached(
         const rowKey = `${row.account_id ?? ""}|${row.txn_id ?? ""}|${row.txn_time ?? ""}`;
         if (seenRows.has(rowKey)) continue;
         seenRows.add(rowKey);
+        if (storedLatePurchasePosting(row)) continue; // clearing copy of an earlier purchase, never spend
         if (isCardReversalEvent(row.detail?.side || row.txn_type) || archivedCardReadable(row)) collected.push(row);
       }
       if (rows.length < CHUNK) break;
