@@ -1,10 +1,9 @@
 import { formatLocaleDateTime } from "@/lib/format";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { listOrdersByDevice } from "@/lib/orders.functions";
-import { getCachedFingerprint } from "@/lib/device-session";
+import { listMyRecentOrders } from "@/lib/orders.functions";
 import { Header } from "@/components/site/Header";
 import { Footer } from "@/components/site/Footer";
 import { Button } from "@/components/ui/button";
@@ -32,13 +31,10 @@ export const Route = createFileRoute("/track")({
 function TrackPage() {
   const [code, setCode] = useState("");
   const navigate = useNavigate();
-  const [fp, setFp] = useState<string | null>(null);
-  const listFn = useServerFn(listOrdersByDevice);
-  useEffect(() => { getCachedFingerprint().then(setFp).catch(() => {}); }, []);
+  const listFn = useServerFn(listMyRecentOrders);
   const myOrders = useQuery({
-    queryKey: ["device-orders", fp],
-    queryFn: async () => (fp ? await listFn({ data: { device_id: fp } }) : []),
-    enabled: !!fp,
+    queryKey: ["my-recent-orders"],
+    queryFn: () => listFn(),
   });
   return (
     <div className="min-h-screen flex flex-col">

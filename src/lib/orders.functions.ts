@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { ORDER_COOKIE, ORDER_COOKIE_MAX_AGE, appendOrderCookie, parseOrderCookie } from "./order-cookie";
 
 const orderItemSchema = z.object({
   product_id: z.string().uuid(),
@@ -123,6 +124,14 @@ export const createPublicOrder = createServerFn({ method: "POST" })
       throw new Error("Failed to create order items");
     }
 
+    // Remember the order for this browser's "my orders" list (HttpOnly).
+    try {
+      const { getCookie, setCookie } = await import("@tanstack/react-start/server");
+      setCookie(ORDER_COOKIE, appendOrderCookie(getCookie(ORDER_COOKIE), order.order_code), {
+        httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: ORDER_COOKIE_MAX_AGE,
+      });
+    } catch { /* the order itself succeeded; the list is a convenience */ }
+
     return { order_code: order.order_code, order_id: order.id };
   });
 
@@ -208,22 +217,22 @@ export const getOrderByCode = createServerFn({ method: "GET" })
     return { ...order, items: items ?? [] };
   });
 
-const deviceOrdersSchema = z.object({
-  device_id: z.string().trim().min(16).max(128),
-});
-
-export const listOrdersByDevice = createServerFn({ method: "POST" })
-  .inputValidator((data) => deviceOrdersSchema.parse(data))
-  .handler(async ({ data }) => {
+// Lists this browser's recent guest orders. Ownership comes only from the
+// HttpOnly cookie of order codes issued at checkout, never from a caller-supplied
+// device ID.
+export const listMyRecentOrders = createServerFn({ method: "POST" })
+  .handler(async () => {
+    const { getCookie } = await import("@tanstack/react-start/server");
+    const codes = parseOrderCookie(getCookie(ORDER_COOKIE));
+    if (codes.length === 0) return [];
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: orders, error } = await supabaseAdmin
       .from("orders")
       .select("id, order_code, status, total, currency_code, created_at")
-      .eq("device_id", data.device_id)
+      .in("order_code", codes)
       .is("user_id", null)
       .gte("created_at", new Date(Date.now() - 30 * 86400_000).toISOString())
-      .order("created_at", { ascending: false })
-      .limit(50);
+      .order("created_at", { ascending: false });
     if (error) throw new Error("Failed to load orders");
     return orders ?? [];
   });
