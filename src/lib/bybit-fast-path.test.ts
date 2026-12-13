@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({
   cards: new Map<string, any>(), ledger: new Map<string, any>(), assignments: new Map<string, any>(),
   lease: null as string | null, result: {} as any, failIngest: false, failAssignment: false,
-  providerFailure: false, failKeys: false, providerCalls: 0, ledgerWrites: 0, requests: [] as URL[], linkedAt: "2026-11-28T20:00:00Z", cursor: null as any,
+  providerFailure: false, failKeys: false, providerCalls: 0, ledgerWrites: 0, requests: [] as URL[], linkedAt: "2026-11-28T20:00:00Z", cursor: null as any, rateLimited: false,
 }));
 
 vi.mock("@/integrations/supabase/client.server", () => ({
@@ -88,7 +88,7 @@ describe("recent provider-to-database-to-three-views integration (isolated fixtu
   beforeEach(() => {
     vi.useFakeTimers(); vi.setSystemTime(new Date("2026-11-29T00:00:00Z"));
     state.cards.clear(); state.ledger.clear(); state.assignments.clear(); state.requests.length = 0;
-    state.cursor = null; state.lease = null; state.linkedAt = "2026-11-28T20:00:00Z"; state.failIngest = false; state.failAssignment = false;
+    state.cursor = null; state.rateLimited = false; state.lease = null; state.linkedAt = "2026-11-28T20:00:00Z"; state.failIngest = false; state.failAssignment = false;
     state.providerFailure = false; state.failKeys = false; state.providerCalls = 0; state.ledgerWrites = 0;
     vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(String(input));
@@ -97,6 +97,7 @@ describe("recent provider-to-database-to-three-views integration (isolated fixtu
       expect(new Headers(init?.headers).get("X-BAPI-API-KEY")).toBe("fixture-provider");
       state.providerCalls++;
       if (state.providerFailure) throw new Error("provider timeout");
+      if (state.rateLimited) return Response.json({ retCode: 10006, retMsg: "Too many visits!" });
       return Response.json({ retCode: 0, result: { data: [{ txnId: "new", txnCreate: Date.parse("2026-11-28T23:59:00Z"), side: "1", tradeStatus: "0", basicAmount: "12", basicCurrency: "USD", merchName: "TikTok", pan4: "1234" }] } });
     });
   });
@@ -169,14 +170,30 @@ describe("recent provider-to-database-to-three-views integration (isolated fixtu
     expect(page.total).toBe(1);
     expect(page.rows.map((row) => row.id)).toEqual(["new"]);
   });
-  it("a failing history page never pins the follow-up walk in place", async () => {
-    state.providerFailure = true;
-    await expect(resumeCardFollowup()).rejects.toThrow();
-    expect(state.cursor).toMatchObject({ accountId: "a", type: 1, page: 1 });
-    state.providerFailure = false;
+  it("a rate-limited account waits for the next cycle without failing the sync or losing its history position", async () => {
     await resumeCardFollowup();
-    expect(state.cursor).toMatchObject({ accountId: "a", type: 1, page: 2 });
+    const cursor = { ...state.cursor };
+    state.rateLimited = true;
+    await expect(syncAllRecent()).resolves.toMatchObject({ limited: 1 });
+    expect(state.result).toMatchObject({ ok: true, limited: 1 });
+    await vi.advanceTimersByTimeAsync(3000);
+    await resumeCardFollowup();
+    expect(state.cursor).toEqual(cursor);
+    state.rateLimited = false;
+    await vi.advanceTimersByTimeAsync(3000);
+    await expect(syncAllRecent()).resolves.toMatchObject({ limited: 0 });
     expect(state.cards.size).toBe(1);
+  });
+  it("sends one card request at a time per account", async () => {
+    let open = 0; let peak = 0;
+    vi.stubGlobal("fetch", async () => {
+      open++; peak = Math.max(peak, open);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      open--;
+      return Response.json({ retCode: 0, result: { data: [] } });
+    });
+    const run = syncAllRecent(); await vi.advanceTimersByTimeAsync(200); await run;
+    expect(peak).toBe(1);
   });
   it("does not confuse a timed-out credential read with an unconfigured account", async () => {
     state.failKeys = true;

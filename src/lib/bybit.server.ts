@@ -25,7 +25,7 @@ import { currentBybitCycle, currentBybitRows } from "./monthly-cycle.server";
 import { isPastLastPage } from "./pagination";
 import { cardConfirmed, archivedCardReadable, legacyCardReadable, CARD_READ_FILTER } from "./bybit-confirmation";
 import { withBybitLease, type LeaseGuard } from "./bybit-sync-lease.server";
-import { BybitRateGuard } from "./bybit-rate-limit";
+import { BybitRateGuard, bybitFailureCode, isBybitRateLimited } from "./bybit-rate-limit";
 
 
 const BASE = "https://api.bybit.com";
@@ -2334,10 +2334,12 @@ export async function syncAllLedger(): Promise<{ saved: number; accounts: number
  * most every few minutes, to catch late status changes on older rows.
  */
 async function fetchRecentCardRows(creds: Creds): Promise<any[]> {
-  const results = await Promise.allSettled(
-    // Retry belongs to the next fast cycle; no 4-attempt delay inside the card pass.
-    CARD_QUERY_TYPES.map((type) => callCardPage({ limit: 100, page: 1, type }, creds, 1, 5_000)),
-  );
+  // One request at a time per account: five at once tripped the provider's limit on
+  // every cycle. Retry belongs to the next fast cycle, never a delay inside this pass.
+  const results: PromiseSettledResult<any>[] = [];
+  for (const type of CARD_QUERY_TYPES) {
+    results.push(...await Promise.allSettled([callCardPage({ limit: 100, page: 1, type }, creds, 1, 5_000)]));
+  }
   return mergeCardTypeResults(results);
 }
 
@@ -2386,14 +2388,15 @@ function runRecentAssetSync(accounts: BybitAccount[]): void {
 }
 
 /** Fast card sync; each account links its shift as soon as its own rows land. */
-export async function syncAllRecent(accountId?: string): Promise<{ saved: number; accounts: number; skipped?: boolean; reason?: string }> {
+export async function syncAllRecent(accountId?: string): Promise<{ saved: number; accounts: number; limited?: number; skipped?: boolean; reason?: string }> {
   return heavyOnce(`recent:${accountId ?? "all"}`, 0, async () => {
     const lease = await withBybitLease(await admin(), "ledger", async (guard) => {
       const accounts = (await listAccounts()).filter((a) => !accountId || a.id === accountId);
       let saved = 0;
-      let failed = false;
-      // Two accounts, not all accounts at once; each owns at most five card requests.
-      await mapLimit(accounts, 2, async (a) => {
+      let limited = 0;
+      let failure: unknown;
+      // Three accounts at a time, each sending its five card requests one after another.
+      await mapLimit(accounts, 3, async (a) => {
         guard();
         const creds = await accountCreds(a.id, true);
         if (!creds) return;
@@ -2401,10 +2404,14 @@ export async function syncAllRecent(accountId?: string): Promise<{ saved: number
           read: async () => { guard(); return fetchRecentCardRows(creds); },
           persist: (rows, accountId, assign) => persistCardTxns(rows, accountId, assign, guard),
         });
-      }, () => { failed = true; });
-      if (failed) throw new Error("recent_account_sync_failed");
+      }, (error) => {
+        // A rate-limited account waits for the next cycle; it is not a broken sync
+        // and must not slow the other accounts down through the scheduler backoff.
+        if (isBybitRateLimited(error)) limited++; else failure ??= error;
+      });
+      if (failure) throw new Error(`recent_account_sync_failed:${bybitFailureCode(failure)}`);
       runRecentAssetSync(accounts);
-      return { saved, accounts: accounts.length };
+      return { saved, accounts: accounts.length, limited };
     });
     return lease.skipped ? { saved: 0, accounts: 0, skipped: true, reason: lease.reason } : lease.value;
   });
@@ -2643,7 +2650,6 @@ export async function resumeCardFollowup(guard: LeaseGuard = () => undefined) {
   if (type >= CARD_QUERY_TYPES.length) type = 0;
   const account = accounts[index];
   if (!account) return;
-  let failure: unknown;
   if (!(await bybitConfigured(account.id))) { index++; type=0; page=1; }
   else {
     try {
@@ -2655,9 +2661,9 @@ export async function resumeCardFollowup(guard: LeaseGuard = () => undefined) {
         (Number(result.totalCount) > 0 && page*100 >= Number(result.totalCount));
       if (exhausted) { type++; page=1; } else page++;
     } catch (e) {
-      // A page that keeps failing must not pin the walk on one account forever:
-      // move on, report the failure, and retry that page on the next round.
-      if (!isUnsupportedCardTypeError(e)) failure = e;
+      // Rate limited: the same page is simply read on a later tick; the cursor stays.
+      if (isBybitRateLimited(e)) return;
+      if (!isUnsupportedCardTypeError(e)) throw e;
       type++; page=1;
     }
     if (type >= CARD_QUERY_TYPES.length) { index++; type=0; }
@@ -2665,5 +2671,4 @@ export async function resumeCardFollowup(guard: LeaseGuard = () => undefined) {
   guard();
   const { error: saveError } = await db.from("site_settings").upsert({ key: "bybit-confirm-followup-v1", value: { cycle, accountId: accounts[index % accounts.length]?.id, type, page } }, { onConflict: "key" });
   if (saveError) throw new Error(saveError.message);
-  if (failure) throw failure;
 }

@@ -1,3 +1,4 @@
+import { bybitFailureCode } from "./bybit-rate-limit";
 // Existing service-role state table only; no financial rows or schema changes.
 const LEASE_MS = 90_000; // > the 30s DB deadline, renewed while the task actually runs
 const RENEW_MS = 15_000;
@@ -40,19 +41,22 @@ export async function withBybitLease<T>(db: any, id: string, run: (guard: LeaseG
     })().catch(() => { lost = true; }).finally(() => { renewal = undefined; });
   }, RENEW_MS);
   let ok = false;
-  let summary: Record<string, number | boolean> = {};
+  let summary: Record<string, number | boolean | string> = {};
   try {
     const value = await run(guard);
     guard();
     ok = true;
     // Keep only known numeric counters; never serialize provider/customer payloads.
     if (value && typeof value === "object") {
-      for (const key of ["saved", "accounts"] as const) {
+      for (const key of ["saved", "accounts", "limited"] as const) {
         const n = (value as Record<string, unknown>)[key];
         if (typeof n === "number" && Number.isFinite(n)) summary[key] = n;
       }
     }
     return { skipped: false, value };
+  } catch (error) {
+    summary["error"] = bybitFailureCode(error);
+    throw error;
   } finally {
     clearInterval(timer);
     await renewal;
