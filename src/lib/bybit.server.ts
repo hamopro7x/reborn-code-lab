@@ -1,4 +1,4 @@
-import { SETTLEMENT_COPY_SIDES, SETTLEMENT_COPY_FILTER } from "./bybit-settlement";
+import { SETTLEMENT_COPY_SIDES, SETTLEMENT_COPY_FILTER, isLatePurchasePosting, storedLatePurchasePosting } from "./bybit-settlement";
 import { createHmac } from "crypto";
 import { normalizeBybitError, type BybitError } from "./bybit-errors";
 import {
@@ -490,7 +490,7 @@ export function mergeCardTypeResults(
  * was already recorded at authorisation, so it is never ingested or shown.
  */
 export function isLateSettlementRecord(row: any): boolean {
-  return SETTLEMENT_COPY_SIDES.has(String(row?.side ?? ""));
+  return SETTLEMENT_COPY_SIDES.has(String(row?.side ?? "")) || isLatePurchasePosting(row);
 }
 
 /**
@@ -1137,7 +1137,8 @@ async function persistCardTxns(rows: CardTxn[], accountId: string, assign = true
     const { loadIngestFloors } = await import("./bybit-ingest-floor.server");
     const ingestStart = (await loadIngestFloors(supabaseAdmin, [accountId])).get(accountId) ?? Number.POSITIVE_INFINITY;
     let payload: any[] = rows
-      .filter((r) => Number(r.time ?? 0) >= ingestStart)
+      // Last gate for every card write path: a re-posted copy of an earlier purchase is never stored.
+      .filter((r) => Number(r.time ?? 0) >= ingestStart && !storedLatePurchasePosting(r))
       .map((r) => ({
         txn_id: r.id,
         account_id: accountId,
@@ -1207,7 +1208,7 @@ async function storedCardTxns(limit: number, accountId?: string): Promise<CardTx
       data.push(...rows);
       if (rows.length < CHUNK * BATCH) break;
     }
-    const eligible = data.filter((r: any) => isCardReversalEvent(r.detail?.side || r.txn_type) || archivedCardReadable(r));
+    const eligible = data.filter((r: any) => !storedLatePurchasePosting(r) && (isCardReversalEvent(r.detail?.side || r.txn_type) || archivedCardReadable(r)));
     return markHangVoided(eligible.map(mapStoredRow), eligible.map((r: any) => r.account_id ?? ""));
   } catch {
     return [];
@@ -2203,7 +2204,7 @@ export async function mirrorStoredCardRows(
       .in("txn_id", unique.slice(i, i + 200));
     if (error) throw new Error(`card ledger mirror read failed: ${error.message}`);
     const rows = (data ?? [])
-      .filter((row: any) => cardConfirmed(row) && !isCardReversalEvent(row.detail?.side || row.txn_type) && !SETTLEMENT_COPY_SIDES.has(String(row.detail?.side ?? "")))
+      .filter((row: any) => cardConfirmed(row) && !isCardReversalEvent(row.detail?.side || row.txn_type) && !SETTLEMENT_COPY_SIDES.has(String(row.detail?.side ?? "")) && !storedLatePurchasePosting(row))
       .map((row: any) => cardLedgerRow(accountId, row));
     if (rows.length) saved += await save(rows);
   }
@@ -2285,7 +2286,7 @@ export async function syncAccountLedger(accountId: string): Promise<number> {
   if (cardError) throw new Error(cardError.message);
   const batch = cards ?? [];
   for (const c of batch) {
-    if (cardConfirmed(c) && !isCardReversalEvent(c.detail?.side || c.txn_type)) rows.push(cardLedgerRow(accountId, c));
+    if (cardConfirmed(c) && !isCardReversalEvent(c.detail?.side || c.txn_type) && !storedLatePurchasePosting(c)) rows.push(cardLedgerRow(accountId, c));
   }
   const cardSaved = await upsertLedger(rows);
   const { error: cursorError } = await db.from("site_settings").upsert({ key,
