@@ -1097,6 +1097,8 @@ function mapCardTxn(t: any): CardTxn {
         terminalId: pick(t, ["terminalId", "terminalNo"]),
         storeId: pick(t, ["storeId", "storeNo", "merchId", "merchantId"]),
         // ---- raw provider payload, stored verbatim ----
+        // Kept beside the blob so light list reads can recognise a clearing copy.
+        consumeIdLifecycle: t.consumeIdLifecycle != null ? String(t.consumeIdLifecycle) : null,
         raw: JSON.stringify(t),
       }),
     };
@@ -1327,7 +1329,7 @@ async function lightCycleRows(db: any, accountId: string | undefined, periodStar
       .select(
         "txn_id, account_id, created_at, confirmed_at, merchant, amount, currency, status, txn_time, pan4, txn_type, " +
           "tradeStatus:detail->>tradeStatus, side:detail->>side, cryptoSold:detail->>cryptoSold, " +
-          "linkedBy:detail->>linkedBy, linkedReversal:detail->>linkedReversal, projectedStatus:detail->>projectedStatus, confirmationState:detail->>confirmationState, reconciliationState:detail->>reconciliationState, resolutionTarget:detail->>resolutionTarget, orderNo:detail->>orderNo, orderId:detail->>orderId, dTxnId:detail->>txnId",
+          "linkedBy:detail->>linkedBy, linkedReversal:detail->>linkedReversal, projectedStatus:detail->>projectedStatus, confirmationState:detail->>confirmationState, lifecycle:detail->>consumeIdLifecycle, reconciliationState:detail->>reconciliationState, resolutionTarget:detail->>resolutionTarget, orderNo:detail->>orderNo, orderId:detail->>orderId, dTxnId:detail->>txnId",
       )
       .gte("txn_time", periodStart)
       .lt("txn_time", periodEnd)
@@ -1340,6 +1342,10 @@ async function lightCycleRows(db: any, accountId: string | undefined, periodStar
     if (error) throw new Error(error.message);
     data.push(...(chunk ?? []));
     if ((chunk ?? []).length < CHUNK) break;
+  }
+  // Same clearing-copy rule as ingest and spend, from the light projection.
+  for (let i = data.length - 1; i >= 0; i--) {
+    if (isLatePurchasePosting({ side: data[i].side, consumeIdLifecycle: data[i].lifecycle, txnCreate: data[i].txn_time })) data.splice(i, 1);
   }
   const mapped = data.map((r: any) =>
     mapStoredRow({

@@ -57,7 +57,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
       const inScope = (row: any) => !accountIds || accountIds.includes(String(row.account_id));
       if (table === "bybit_card_txns") {
         return response([...state.cards.values()].filter(inScope).map((r) => ({ ...r,
-          tradeStatus: r.detail.tradeStatus, side: r.detail.side, confirmationState: r.detail.confirmationState,
+          tradeStatus: r.detail.tradeStatus, side: r.detail.side, confirmationState: r.detail.confirmationState, lifecycle: r.detail.consumeIdLifecycle ?? null,
         })));
       }
       if (table === "bybit_ledger") {
@@ -157,6 +157,17 @@ describe("recent provider-to-database-to-three-views integration (isolated fixtu
     state.failAssignment = false;
     await syncAllRecent();
     expect(state.assignments.size).toBe(1); expect(state.ledgerWrites).toBe(1);
+  });
+  it("the account list never shows an archived clearing copy of an earlier purchase", async () => {
+    await syncAllRecent(); await vi.advanceTimersByTimeAsync(30000); await syncAllRecent();
+    const original = state.cards.get("a:new");
+    const started = Number(original.txn_time) - 20 * 60_000;
+    const lifecycle = String((BigInt(started) - 1288834974657n) << 22n);
+    state.cards.set("a:copy", { ...original, txn_id: "copy", txn_time: Number(original.txn_time) + 1000,
+      detail: { ...original.detail, txnId: "copy", consumeIdLifecycle: lifecycle } });
+    const page = await fetchCardTxnsPage({ accountId: "a" });
+    expect(page.total).toBe(1);
+    expect(page.rows.map((row) => row.id)).toEqual(["new"]);
   });
   it("a failing history page never pins the follow-up walk in place", async () => {
     state.providerFailure = true;
