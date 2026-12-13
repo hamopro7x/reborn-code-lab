@@ -1,4 +1,5 @@
 import { bybitFailureCode } from "./bybit-rate-limit";
+import { APP_BUILD_ID } from "./build-id";
 // Existing service-role state table only; no financial rows or schema changes.
 const LEASE_MS = 90_000; // > the 30s DB deadline, renewed while the task actually runs
 const RENEW_MS = 15_000;
@@ -62,8 +63,14 @@ export async function withBybitLease<T>(db: any, id: string, run: (guard: LeaseG
     await renewal;
     // Compare owner: a late response must NEVER unlock a successor's lease.
     const { error: releaseError } = await db.from("bybit_sync_state")
-      .update({ lease_until: null, last_run_at: new Date().toISOString(), last_result: { ok, duration_ms: Date.now() - now, ...summary } })
+      .update({ lease_until: null, last_run_at: new Date().toISOString(), last_result: { ok, duration_ms: Date.now() - now, ...summary, ...runner() } })
       .eq("id", id).eq("lease_until", owner);
     if (releaseError) throw new Error("sync_release_failed");
   }
+}
+
+/** Which deployment wrote this cycle: more than one server syncing the same accounts must be visible. */
+function runner(): { build: string; runner: string } {
+  const env = typeof process === "undefined" ? {} : process.env;
+  return { build: APP_BUILD_ID, runner: env["FLY_MACHINE_ID"] ? `fly-${env["FLY_MACHINE_ID"].slice(-6)}` : "other" };
 }
