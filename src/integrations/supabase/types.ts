@@ -590,6 +590,73 @@ export type Database = {
         }
         Relationships: []
       }
+      bybit_withdrawal_requests: {
+        Row: {
+          account_id: string
+          amount: number
+          bybit_request_id: string
+          bybit_withdrawal_id: string | null
+          chain: string
+          client_request_id: string
+          coin: string
+          created_at: string
+          created_by: string | null
+          destination_last4: string
+          destination_sha256: string
+          error_code: string | null
+          error_message: string | null
+          id: string
+          payload_fingerprint: string
+          reconciled_at: string | null
+          status: string
+          submitted_at: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_id: string
+          amount: number
+          bybit_request_id: string
+          bybit_withdrawal_id?: string | null
+          chain: string
+          client_request_id: string
+          coin: string
+          created_at?: string
+          created_by?: string | null
+          destination_last4: string
+          destination_sha256: string
+          error_code?: string | null
+          error_message?: string | null
+          id?: string
+          payload_fingerprint: string
+          reconciled_at?: string | null
+          status?: string
+          submitted_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          account_id?: string
+          amount?: number
+          bybit_request_id?: string
+          bybit_withdrawal_id?: string | null
+          chain?: string
+          client_request_id?: string
+          coin?: string
+          created_at?: string
+          created_by?: string | null
+          destination_last4?: string
+          destination_sha256?: string
+          error_code?: string | null
+          error_message?: string | null
+          id?: string
+          payload_fingerprint?: string
+          reconciled_at?: string | null
+          status?: string
+          submitted_at?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       card_transactions: {
         Row: {
           amount: number
