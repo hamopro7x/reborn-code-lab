@@ -2074,6 +2074,11 @@ async function changedLedgerRows(db: any, rows: LedgerInsert[]): Promise<LedgerI
   return out;
 }
 
+/** Shared ledger writer for provider-isolated OKX asset movements. */
+export async function saveLedgerRows(rows: LedgerInsert[]): Promise<number> {
+  return upsertLedger(rows);
+}
+
 async function upsertLedger(rows: LedgerInsert[], assign = true, guard: LeaseGuard = () => undefined) {
   // Central + internal transactions follow the same monthly cycle as spend:
   // only movements inside the current cycle are mirrored/kept.
@@ -2411,6 +2416,10 @@ export async function syncAllRecent(accountId?: string): Promise<{ saved: number
       });
       if (failure) throw new Error(`recent_account_sync_failed:${bybitFailureCode(failure)}`);
       runRecentAssetSync(accounts);
+      // OKX has its own single-flight/cooldown and never delays the Bybit card pass.
+      void import("./okx.server")
+        .then((m) => m.syncAllOkx(false))
+        .catch((e) => console.error("okx recent sync failed:", (e as Error)?.message));
       return { saved, accounts: accounts.length, limited };
     });
     return lease.skipped ? { saved: 0, accounts: 0, skipped: true, reason: lease.reason } : lease.value;

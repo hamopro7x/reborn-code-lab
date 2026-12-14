@@ -26,6 +26,17 @@ describe("shared account labels preserve Bybit isolation", () => {
     expect([...await accountLabels(db)]).toEqual([["a", "Primary (فيزا 1)"]]);
   });
 
+  it("labels OKX accounts separately without changing Bybit visa numbering", async () => {
+    const db = accounts([
+      { id: "o", name: "Exchange", sort_order: 2, provider: "okx" },
+      { id: "a", name: "Primary", sort_order: 0, provider: "bybit" },
+    ]);
+    expect([...await accountLabels(db)]).toEqual([
+      ["o", "Exchange (OKX 2)"],
+      ["a", "Primary (فيزا 1)"],
+    ]);
+  });
+
   it("preserves legacy null-provider Bybit accounts", async () => {
     const db = accounts([{ id: "a", name: "Legacy", sort_order: 0, provider: null }]);
     expect([...await accountLabels(db)]).toEqual([["a", "Legacy (فيزا 1)"]]);

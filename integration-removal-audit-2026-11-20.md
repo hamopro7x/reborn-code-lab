@@ -1,5 +1,8 @@
 # MG Pro — OKX removal audit (20 November 2026)
-## Result
+
+> **Superseded 14 December 2026:** the owner explicitly requested OKX back. This report is historical only; its removal checklist and cleanup references must not be executed. The integration has been restored with provider isolation and the current account-link ingestion floor.
+
+## Historical result
 
 Removed the admin navigation entry, accepted panel key/search validation and saved-panel eligibility, rendering/imports, both components, server functions, provider HTTP/signing/key-storage/balance/history/sync helpers, four provider-only test files, installation SQL, old implementation plan, and obsolete roadmap tasks. Removed the background import from Bybit recent sync and the ledger-writer export used only by the deleted integration; Bybit's internal ledger persistence and assignment code are unchanged.
 

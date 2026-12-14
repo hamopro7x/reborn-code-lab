@@ -1,6 +1,6 @@
 ---
-name: Permanently retired account integration
-description: OKX is permanently removed from MG Pro; preserve Bybit and shared employee data.
+name: Restored OKX account integration
+description: OKX was explicitly requested back on 14 December 2026; preserve Bybit and shared employee data.
 type: constraint
 ---
-OKX is permanently removed from MG Pro application code, not merely disconnected. Do not reintroduce its navigation, account area, server functions, synchronization or helpers without an explicit user request. Preserve Bybit and all non-OKX functionality, generic payment methods, and shared ledger/shift/credential data. Production data cleanup is handled separately by the owner.
+The owner explicitly requested restoration of the OKX system on 14 December 2026, superseding its earlier permanent removal. Restore its account area, navigation, server functions, synchronization and helpers while preserving Bybit, generic payment methods, and shared ledger, shift and credential data. Do not restore deleted historical OKX production rows or credentials automatically; the owner handles account linking and credentials separately.

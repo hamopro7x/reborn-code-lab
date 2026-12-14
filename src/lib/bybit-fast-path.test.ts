@@ -28,7 +28,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
         }
         return response([{ id: "ledger", paused: false }]);
       }
-      if (table === "bybit_accounts") return response(url.searchParams.has("frozen") ? [] : [{ id: "a", name: "Fixture", sort_order: 1, created_at: state.linkedAt }]);
+      if (table === "bybit_accounts") return response(url.searchParams.has("frozen") || url.searchParams.get("provider") === "eq.okx" ? [] : [{ id: "a", name: "Fixture", sort_order: 1, created_at: state.linkedAt }]);
       if (table === "bybit_account_get_keys") return state.failKeys
         ? Response.json({ message: "DB unavailable" }, { status: 503 })
         : response([{ api_key: "fixture-provider", api_secret: "fixture-secret" }]);

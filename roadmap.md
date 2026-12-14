@@ -1,5 +1,10 @@
 # خطة النقل الكامل إلى VPS
 
+## استرجاع نظام OKX — 14 ديسمبر 2026
+- [x] استرجاع إدارة الحسابات والأرصدة والسجلات والمزامنة وربط التحويلات بالسجل المركزي والشفتات، مع عزل provider وحماية Bybit وحد بداية التسجيل من لحظة ربط كل حساب.
+- [x] نجحت 62 ملفات اختبار / 434 اختبارًا، ومنها 36 اختبارًا مستهدفًا لـOKX وعزل Bybit؛ البناء الآلي build OK وgit diff --check سليم. لا استرجاع لبيانات أو مفاتيح محذوفة ولا SQL أو نشر تلقائي.
+- [ ] المالك: نشر التعديل ثم ربط حسابات OKX بمفاتيح قراءة فقط وتجربة الأرصدة والسجلات بحساب أدمن حقيقي؛ جلسة Supabase واعتمادات OKX غير متاحة هنا، لذلك لم يُختبر اتصال مزود حقيقي أو واجهة مصادق عليها.
+
 ## Bybit polling latency — 29 November 2026
 - [x] Trace scheduler/lease/provider/archive/ledger/assignment and active three-view cache paths; preserve 30-second confirmation and financial rules. Read-only production inspection confirms scheduler unpaused and transaction Realtime publication absent.
 - [x] Implement 3–5s clamped server cadence, renewable owner-fenced lease/finally cleanup, bounded recent-card priority, independent history/assets, targeted assignment and shared DB-only refresh. Full suite 54 files / 386 tests passed; Node/shell syntax, diff and automatic build OK. Exact evidence/files in BYBIT-SYNC-2026-11-29.md.

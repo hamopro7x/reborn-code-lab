@@ -23,8 +23,11 @@ vi.mock("@/integrations/supabase/client.server", () => {
             { id: "bybit-a", name: "Primary", provider: "bybit", sort_order: 4 },
             { id: "legacy-b", name: "Legacy", provider: null, sort_order: 5 },
             { id: "retired-c", name: "Retired", provider: "retired", sort_order: 1 },
+            { id: "okx-d", name: "Exchange", provider: "okx", sort_order: 2 },
           ] : [];
-          if (url.searchParams.has("or")) {
+          if (url.searchParams.get("provider") === "eq.okx") {
+            rows = [];
+          } else if (url.searchParams.has("or")) {
             rows = rows.filter((row) => row["provider"] == null || row["provider"] === "bybit");
           }
           if (url.searchParams.get("frozen") === "eq.true") rows = [];
