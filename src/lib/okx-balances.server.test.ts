@@ -32,6 +32,15 @@ describe("OKX overview balances", () => {
     mockBalances([{ totalBal: "0" }], [{ ccy: "USDT", bal: "7.65" }]);
     expect((await fetchOkxBalances("account-a")).totalUsd).toBe(0);
   });
+  it("reports the per-wallet split OKX returned, and null when it returned none", async () => {
+    mockBalances([{ totalBal: "690.73", details: { funding: "673.5", trading: "0", pay: "17.23" } }]);
+    expect((await fetchOkxBalances("account-a")).overview).toEqual({
+      total: 690.73,
+      parts: [{ name: "funding", usd: 673.5 }, { name: "pay", usd: 17.23 }],
+    });
+    mockBalances([], [{ ccy: "USDT", bal: "7.65" }], [], true);
+    expect((await fetchOkxBalances("account-a")).overview).toBeNull();
+  });
   it("does not treat missing valuation as a zero balance", async () => {
     mockBalances([{}], [{ ccy: "USDT", bal: "7.65" }]);
     expect((await fetchOkxBalances("account-a")).totalUsd).toBe(7.65);

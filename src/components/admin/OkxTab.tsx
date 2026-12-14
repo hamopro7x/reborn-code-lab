@@ -204,6 +204,23 @@ function OkxAccountCard({
   );
 }
 
+const OKX_WALLETS: Record<string, string> = { funding: "التمويل", trading: "التداول", classic: "الكلاسيكي", earn: "الأرباح" };
+
+/** The per-wallet split OKX returns to the API key, so a gap with the app is traceable. */
+function OkxOverviewLine({ overview }: { overview: { total: number; parts: { name: string; usd: number }[] } | null }) {
+  if (!overview) {
+    return <div className="mt-1 text-[11px] text-muted-foreground">OKX ما رجّعتش الإجمالي الرسمي؛ الرقم ده مجموع محفظتي التمويل والتداول.</div>;
+  }
+  return (
+    <div className="mt-1 text-[11px] text-muted-foreground">
+      اللي OKX بترجّعه للمفتاح:{" "}
+      {overview.parts.length
+        ? overview.parts.map((part) => `${OKX_WALLETS[part.name] ?? part.name} ${usd(part.usd)}`).join(" · ")
+        : usd(overview.total)}
+    </div>
+  );
+}
+
 function OkxAccountView({ account, onBack }: { account: OkxAccountRow; onBack: () => void }) {
   const qc = useQueryClient();
   const balFn = useServerFn(getOkxBalances);
@@ -249,6 +266,7 @@ function OkxAccountView({ account, onBack }: { account: OkxAccountRow; onBack: (
         {!bal.isLoading && !(bal.data as any)?.failed && !bal.error && <div className="mb-3">
           <div className="text-xs text-muted-foreground">القيمة الإجمالية المقدّرة</div>
           <div dir="ltr" className="text-3xl font-black tabular-nums break-all">{usd(Number((bal.data as any)?.totalUsd ?? 0))}</div>
+          <OkxOverviewLine overview={(bal.data as any)?.overview ?? null} />
         </div>}
         {bal.isLoading ? (
           <Loader2 className="size-5 animate-spin text-muted-foreground" />

@@ -162,7 +162,10 @@ export async function renameOkxAccount(accountId: string, name: string) {
 
 export type OkxCoin = { coin: string; funding: number; trading: number; total: number; usd: number };
 
-export async function fetchOkxBalances(accountId: string): Promise<{ coins: OkxCoin[]; totalUsd: number }> {
+/** What OKX itself reports per wallet; `null` when OKX did not return the overview. */
+export type OkxOverview = { total: number; parts: { name: string; usd: number }[] } | null;
+
+export async function fetchOkxBalances(accountId: string): Promise<{ coins: OkxCoin[]; totalUsd: number; overview: OkxOverview }> {
   const c = await okxCreds(accountId);
   const [funding, trading] = await Promise.allSettled([
     okxCall("GET", "/api/v5/asset/balances", {}, c),
@@ -172,11 +175,18 @@ export async function fetchOkxBalances(accountId: string): Promise<{ coins: OkxC
   // Official overview valuation includes funding, trading and Earn; never add it
   // to the component balances or infer an undocumented Pay balance from it.
   let overviewUsd: number | null = null;
+  let overview: OkxOverview = null;
   try {
     const valuation = await okxCall("GET", "/api/v5/asset/asset-valuation", { ccy: "USD" }, c);
     const raw = valuation[0]?.totalBal;
     const value = Number(raw);
-    if (raw !== undefined && raw !== null && raw !== "" && Number.isFinite(value) && value >= 0) overviewUsd = value;
+    if (raw !== undefined && raw !== null && raw !== "" && Number.isFinite(value) && value >= 0) {
+      overviewUsd = value;
+      const parts = Object.entries((valuation[0]?.details ?? {}) as Record<string, unknown>)
+        .map(([name, v]) => ({ name, usd: Number(v) }))
+        .filter((part) => Number.isFinite(part.usd) && part.usd > 0);
+      overview = { total: value, parts };
+    }
   } catch {
     // Keep the available component balances if overview valuation is unavailable.
   }
@@ -214,7 +224,7 @@ export async function fetchOkxBalances(accountId: string): Promise<{ coins: OkxC
   if (funding.status === "fulfilled") {
     totalUsd += coins.filter((r) => stable.has(r.coin)).reduce((s, r) => s + r.funding, 0);
   }
-  return { coins, totalUsd: overviewUsd ?? totalUsd };
+  return { coins, totalUsd: overviewUsd ?? totalUsd, overview };
 }
 
 /* ---------------- movements ---------------- */

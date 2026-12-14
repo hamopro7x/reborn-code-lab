@@ -85,7 +85,7 @@ export const getOkxBalances = createServerFn({ method: "POST" })
       return { ...(await mod.fetchOkxBalances(data.accountId)), failed: null as string | null };
     } catch (e) {
       const { code, raw } = errorText(e);
-      return { coins: [], totalUsd: 0, failed: core.okxErrorMessage(code, raw) };
+      return { coins: [], totalUsd: 0, overview: null, failed: core.okxErrorMessage(code, raw) };
     }
   });
 
