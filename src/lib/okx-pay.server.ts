@@ -86,9 +86,11 @@ export async function fetchOkxPayBalance(addressInput: string): Promise<OkxPayBa
 }
 
 export async function getOkxPayBalance(accountId: string): Promise<OkxPayBalance> {
-  const address = await getStoredOkxPayAddress(accountId);
-  if (!address) return { address: null, coins: [], totalUsd: 0, failed: null };
+  // A Pay failure (stored address or chain read) must never hide the exchange balance.
+  let address: string | null = null;
   try {
+    address = await getStoredOkxPayAddress(accountId);
+    if (!address) return { address: null, coins: [], totalUsd: 0, failed: null };
     return await fetchOkxPayBalance(address);
   } catch {
     return { address, coins: [], totalUsd: 0, failed: "تعذر قراءة Pay من X Layer؛ الإجمالي الحالي لا يشمل Pay." };

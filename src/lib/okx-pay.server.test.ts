@@ -55,3 +55,19 @@ describe("OKX Pay X Layer balance", () => {
     expect((await fetchOkxPayBalance(ADDRESS)).totalUsd).toBe(0);
   });
 });
+
+describe("OKX Pay stored address failure", () => {
+  it("reports a Pay-only failure instead of throwing when the saved address cannot be read", async () => {
+    vi.resetModules();
+    vi.doMock("@/integrations/supabase/client.server", () => ({
+      supabaseAdmin: {
+        from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: { message: "timeout" } }) }) }) }),
+      },
+    }));
+    const { getOkxPayBalance } = await import("./okx-pay.server");
+    const result = await getOkxPayBalance("acc-1");
+    expect(result.totalUsd).toBe(0);
+    expect(result.failed).toBeTruthy();
+    vi.doUnmock("@/integrations/supabase/client.server");
+  });
+});
