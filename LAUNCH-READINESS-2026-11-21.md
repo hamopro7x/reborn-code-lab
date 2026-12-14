@@ -3,6 +3,11 @@
 ## Status
 Code fixes implemented, not deployed. This is **not yet a certified production-ready release**: Fly production artifact execution, authenticated staff flows, provider observation and the items below remain release gates. No production SQL, data writes, secret rotation, Fly/DNS changes or Agent release occurred.
 
+## OKX restoration review — 14 December 2026
+- Restored OKX accounts/history/balances and asset-movement ledger ingestion in `d5668eeb`. Independent review found that Bybit failures suppressed automatic OKX ingestion; `src/lib/bybit.server.ts` now starts the existing single-flight/cooldown OKX pass before the Bybit lease/success path, without awaiting it or suppressing Bybit errors.
+- Added regression coverage in `src/lib/bybit-fast-path.test.ts` for provider and credential-read failures. Full suite: **62 files / 435 tests passed**, start 19:14:21 UTC, duration 13.37s; automatic compiler build OK 19:14:16 UTC; diff check passed. Architecture rule and roadmap updated.
+- No authenticated admin session or real OKX credentials available; live account linking/UI/provider checks remain owner-side gates. Manual SQL was prepared only, not applied. No production deployment, database writes, secrets or historical-data restoration occurred.
+
 ## Bybit latency repair — 29 November 2026
 - Repaired server cadence (3–5s clamp, legacy environment protection, start-to-start scheduling, <=30s error backoff), shared renewable/fenced database lease with finally cleanup, bounded recent-card priority, independent persisted history/asset lanes, targeted account-scoped shift assignment and unified DB-only three-view refresh. Confirmation/financial/correction/cutoff rules remain unchanged.
 - Full suite **54 files / 386 tests passed**, 00:38:22 UTC, 7.73s; automatic build OK 00:38:12 UTC; Node/shell syntax and diff checks passed. Actual local unauthenticated hook fails closed with 503 (scheduler secret absent). Provider-to-three-views integration was tested with an isolated provider/Data API fixture, not a real production transaction. No manual TypeScript/production Docker build or authenticated Fly flow was run.

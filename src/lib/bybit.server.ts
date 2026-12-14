@@ -2394,6 +2394,11 @@ function runRecentAssetSync(accounts: BybitAccount[]): void {
 
 /** Fast card sync; each account links its shift as soon as its own rows land. */
 export async function syncAllRecent(accountId?: string): Promise<{ saved: number; accounts: number; limited?: number; skipped?: boolean; reason?: string }> {
+  // Independent provider pass: Bybit failures or a skipped lease must not suppress OKX.
+  // OKX owns its single-flight/cooldown and never delays card polling.
+  void import("./okx.server")
+    .then((m) => m.syncAllOkx(false))
+    .catch(() => console.warn("okx recent sync failed"));
   return heavyOnce(`recent:${accountId ?? "all"}`, 0, async () => {
     const lease = await withBybitLease(await admin(), "ledger", async (guard) => {
       const accounts = (await listAccounts()).filter((a) => !accountId || a.id === accountId);
@@ -2416,10 +2421,6 @@ export async function syncAllRecent(accountId?: string): Promise<{ saved: number
       });
       if (failure) throw new Error(`recent_account_sync_failed:${bybitFailureCode(failure)}`);
       runRecentAssetSync(accounts);
-      // OKX has its own single-flight/cooldown and never delays the Bybit card pass.
-      void import("./okx.server")
-        .then((m) => m.syncAllOkx(false))
-        .catch((e) => console.error("okx recent sync failed:", (e as Error)?.message));
       return { saved, accounts: accounts.length, limited };
     });
     return lease.skipped ? { saved: 0, accounts: 0, skipped: true, reason: lease.reason } : lease.value;

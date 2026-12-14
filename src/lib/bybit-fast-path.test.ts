@@ -2,7 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
-  cards: new Map<string, any>(), ledger: new Map<string, any>(), assignments: new Map<string, any>(),
+  cards: new Map<string, any>(), ledger: new Map<string, any>(), assignments: new Map<string, any>(), okxSync: vi.fn(async () => 0),
   lease: null as string | null, result: {} as any, failIngest: false, failAssignment: false,
   providerFailure: false, failKeys: false, providerCalls: 0, ledgerWrites: 0, requests: [] as URL[], linkedAt: "2026-11-28T20:00:00Z", cursor: null as any, rateLimited: false,
 }));
@@ -81,6 +81,8 @@ vi.mock("@/integrations/supabase/client.server", () => ({
   } }),
 }));
 
+vi.mock("./okx.server", () => ({ syncAllOkx: state.okxSync }));
+
 import { syncAllRecent, fetchLedgerPage, fetchCardTxnsPage, fetchP2P, resumeCardFollowup } from "./bybit.server";
 import { workTable } from "./work.server";
 
@@ -90,6 +92,7 @@ describe("recent provider-to-database-to-three-views integration (isolated fixtu
     state.cards.clear(); state.ledger.clear(); state.assignments.clear(); state.requests.length = 0;
     state.cursor = null; state.rateLimited = false; state.lease = null; state.linkedAt = "2026-11-28T20:00:00Z"; state.failIngest = false; state.failAssignment = false;
     state.providerFailure = false; state.failKeys = false; state.providerCalls = 0; state.ledgerWrites = 0;
+    state.okxSync.mockClear();
     vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(String(input));
       // Refuse anything except the fake provider path; never contact production.
@@ -149,6 +152,15 @@ describe("recent provider-to-database-to-three-views integration (isolated fixtu
     await syncAllRecent();
     expect(state.cards.size).toBe(1);
     expect(state.result.ok).toBe(true);
+  });
+  it("starts OKX independently even when Bybit provider or credential reads fail", async () => {
+    state.providerFailure = true;
+    await expect(syncAllRecent()).rejects.toThrow("recent_account_sync_failed");
+    expect(state.okxSync).toHaveBeenCalledWith(false);
+    state.okxSync.mockClear();
+    state.providerFailure = false; state.failKeys = true;
+    await expect(syncAllRecent()).rejects.toThrow("recent_account_sync_failed");
+    expect(state.okxSync).toHaveBeenCalledWith(false);
   });
   it("retries a missed assignment even when the ledger row did not change", async () => {
     await syncAllRecent(); await vi.advanceTimersByTimeAsync(30000);
