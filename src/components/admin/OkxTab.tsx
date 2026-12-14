@@ -2,9 +2,9 @@ import { useEffect, useState } from "react";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Loader2, Plus, RefreshCw, Trash2, Pencil, Wallet, ChevronLeft } from "lucide-react";
+import { Loader2, Plus, RefreshCw, Trash2, Pencil, Wallet, ChevronLeft, Link2 } from "lucide-react";
 import {
-  listOkxAccounts, addOkxAccount, removeOkxAccount, renameOkxAccount, getOkxBalances, getOkxMovements,
+  listOkxAccounts, addOkxAccount, removeOkxAccount, renameOkxAccount, getOkxBalances, getOkxMovements, setOkxPayAddress,
 } from "@/lib/okx.functions";
 import { AssetTable, Chip, CoinLogo, Field } from "@/components/admin/BybitTab";
 import { useAdminBack } from "@/components/admin/back-nav";
@@ -68,7 +68,7 @@ export function OkxTab({ isAdmin }: { isAdmin: boolean }) {
   const current = list.find((a) => a.id === selected) ?? null;
   useAdminBack(current ? () => setSelected(null) : null, [!!current]);
 
-  if (current) return <OkxAccountView account={current} onBack={() => setSelected(null)} />;
+  if (current) return <OkxAccountView account={current} isAdmin={isAdmin} onBack={() => setSelected(null)} />;
 
   return (
     <div className="space-y-4 text-right" dir="rtl">
@@ -187,6 +187,8 @@ function OkxAccountCard({
           <div className="space-y-2 min-w-0">
             <div className="text-xs text-muted-foreground">القيمة الإجمالية المقدّرة</div>
             <div dir="ltr" className="text-3xl font-black tabular-nums break-all">{usd(Number(d.totalUsd ?? 0))}</div>
+            {d.pay?.address && <div className="text-[11px] text-muted-foreground">Pay على X Layer: {usd(Number(d.pay.totalUsd ?? 0))}</div>}
+            {d.pay?.failed && <div className="text-[11px] text-destructive">{d.pay.failed}</div>}
             {coins.length ? coins.map((coin) => (
               <div key={coin.coin} dir="ltr" className="flex min-w-0 items-start gap-2 text-sm text-muted-foreground">
                 <span className="shrink-0"><CoinLogo coin={coin.coin} /></span>
@@ -221,10 +223,12 @@ function OkxOverviewLine({ overview }: { overview: { total: number; parts: { nam
   );
 }
 
-function OkxAccountView({ account, onBack }: { account: OkxAccountRow; onBack: () => void }) {
+function OkxAccountView({ account, isAdmin, onBack }: { account: OkxAccountRow; isAdmin: boolean; onBack: () => void }) {
   const qc = useQueryClient();
   const balFn = useServerFn(getOkxBalances);
   const movFn = useServerFn(getOkxMovements);
+  const payFn = useServerFn(setOkxPayAddress);
+  const [payOpen, setPayOpen] = useState(false);
   const [tab, setTab] = useState<"internal" | "onchain" | "funding" | "bills" | "orders">("internal");
   const bal = useQuery({ queryKey: ["okx-balances", account.id], queryFn: () => balFn({ data: { accountId: account.id } }) });
   const mov = useQuery({
@@ -232,7 +236,17 @@ function OkxAccountView({ account, onBack }: { account: OkxAccountRow; onBack: (
     queryFn: () => movFn({ data: { accountId: account.id } }),
     refetchInterval: 30_000,
   });
+  const savePay = useMutation({
+    mutationFn: (address: string) => payFn({ data: { accountId: account.id, address } }),
+    onSuccess: () => {
+      setPayOpen(false);
+      toast.success("تم ربط OKX Pay");
+      qc.invalidateQueries({ queryKey: ["okx-balances", account.id] });
+    },
+    onError: (e: any) => toast.error(e?.message || "تعذر حفظ عنوان Pay"),
+  });
   const m = (mov.data as any) ?? {};
+  const pay = (bal.data as any)?.pay as { address: string | null; totalUsd: number; failed: string | null } | undefined;
   const internalQ = { isLoading: mov.isLoading, data: m.internal };
   const onchainQ = { isLoading: mov.isLoading, data: m.onchain };
   const coins = (((bal.data as any)?.coins ?? []) as any[]);
@@ -267,6 +281,11 @@ function OkxAccountView({ account, onBack }: { account: OkxAccountRow; onBack: (
           <div className="text-xs text-muted-foreground">القيمة الإجمالية المقدّرة</div>
           <div dir="ltr" className="text-3xl font-black tabular-nums break-all">{usd(Number((bal.data as any)?.totalUsd ?? 0))}</div>
           <OkxOverviewLine overview={(bal.data as any)?.overview ?? null} />
+          {pay?.address && <div className="mt-1 text-[11px] text-muted-foreground">Pay على X Layer: {usd(pay.totalUsd)}</div>}
+          {pay?.failed && <div className="mt-2 text-[11px] text-destructive">{pay.failed}</div>}
+          {isAdmin && <Button variant="outline" size="sm" className="mt-3 rounded-xl" onClick={() => setPayOpen(true)}>
+            <Link2 className="ml-1 size-4" />{pay?.address ? "تغيير عنوان Pay" : "ربط OKX Pay"}
+          </Button>}
         </div>}
         {bal.isLoading ? (
           <Loader2 className="size-5 animate-spin text-muted-foreground" />
@@ -285,6 +304,7 @@ function OkxAccountView({ account, onBack }: { account: OkxAccountRow; onBack: (
                 </div>
                 <div className="text-[11px] text-muted-foreground">
                   التمويل {Number(c.funding).toLocaleString("en-US", { maximumFractionDigits: 8 })} · التداول {Number(c.trading).toLocaleString("en-US", { maximumFractionDigits: 8 })}
+                  {Number(c.pay ?? 0) > 0 ? ` · Pay ${Number(c.pay).toLocaleString("en-US", { maximumFractionDigits: 8 })}` : ""}
                 </div>
               </div>
             ))}
@@ -303,7 +323,64 @@ function OkxAccountView({ account, onBack }: { account: OkxAccountRow; onBack: (
       {tab === "internal" && !failed && <AssetTable q={internalQ} title="" inChip="إيداع" outChip="سحب" showAddress hideChain />}
       {tab === "onchain" && !failed && <AssetTable q={onchainQ} title="" icon inChip="الاستلام" outChip="التحويل على السلسلة" showAddress={false} hideFeeOnDeposit />}
       {(tab === "funding" || tab === "bills" || tab === "orders") && <OkxHistoryTable key={`${account.id}:${tab}`} accountId={account.id} kind={tab} />}
+      <OkxPayDialog
+        open={payOpen}
+        address={pay?.address ?? ""}
+        busy={savePay.isPending}
+        onClose={() => setPayOpen(false)}
+        onSubmit={(address) => savePay.mutate(address)}
+      />
     </div>
+  );
+}
+
+function OkxPayDialog({
+  open, address, busy, onClose, onSubmit,
+}: {
+  open: boolean;
+  address: string;
+  busy: boolean;
+  onClose: () => void;
+  onSubmit: (address: string) => void;
+}) {
+  const [value, setValue] = useState("");
+  const [error, setError] = useState("");
+  useEffect(() => {
+    if (open) { setValue(address); setError(""); }
+  }, [open, address]);
+
+  function submit() {
+    const normalized = value.trim();
+    if (!/^0x[0-9a-fA-F]{40}$/.test(normalized)) {
+      setError("اكتب عنوان X Layer كاملًا؛ يبدأ بـ 0x ومعاه 40 حرف أو رقم.");
+      return;
+    }
+    onSubmit(normalized);
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-md text-right" dir="rtl">
+        <DialogHeader><DialogTitle>ربط OKX Pay</DialogTitle></DialogHeader>
+        <div className="space-y-3">
+          <ol className="list-decimal space-y-1 pr-5 text-xs leading-6 text-muted-foreground">
+            <li>افتح Pay في تطبيق OKX واضغط Add.</li>
+            <li>اختار Receive crypto ثم USDT أو USDC أو USDG.</li>
+            <li>اختار شبكة X Layer واضغط Generate onchain deposit wallet address.</li>
+            <li>انسخ العنوان اللي يبدأ بـ 0x والصقه هنا.</li>
+          </ol>
+          <Field label="عنوان Pay على X Layer" error={error}>
+            <Input dir="ltr" placeholder="0x..." value={value} onChange={(e) => setValue(e.target.value)} autoCapitalize="off" autoCorrect="off" />
+          </Field>
+          <p className="text-[11px] leading-5 text-muted-foreground">
+            العنوان العام للقراءة بس؛ ما تكتبش Passkey أو Seed Phrase أو أي كلمة سر. هيتم حساب USDT وUSDC وUSDG على X Layer وإضافتهم لإجمالي الحساب.
+          </p>
+          <Button className="w-full rounded-xl" disabled={busy} onClick={submit}>
+            {busy ? <Loader2 className="ml-1 size-4 animate-spin" /> : <Link2 className="ml-1 size-4" />}حفظ وقراءة الرصيد
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 

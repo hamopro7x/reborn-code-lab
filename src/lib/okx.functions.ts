@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertAccess, assertAdmin, requiredId } from "./bybit-access";
 import type { OkxHistoryKind, OkxInstrument } from "./okx-history";
+import { normalizeOkxPayAddress } from "./okx-pay";
 
 function errorText(e: unknown) {
   const code = String((e as any)?.code ?? "");
@@ -74,6 +75,20 @@ export const renameOkxAccount = createServerFn({ method: "POST" })
     return { ok: true as const };
   });
 
+export const setOkxPayAddress = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { accountId: string; address: string }) => {
+    const accountId = requiredId({ id: input?.accountId }, "معرف الحساب مطلوب");
+    const address = normalizeOkxPayAddress(input?.address);
+    if (!address) throw new Error("اكتب عنوان X Layer الصحيح المكوّن من 0x و40 حرف أو رقم");
+    return { accountId, address };
+  })
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const mod = await import("./okx-pay.server");
+    return { ok: true as const, address: await mod.setStoredOkxPayAddress(data.accountId, data.address) };
+  });
+
 export const getOkxBalances = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { accountId: string }) => ({ accountId: requiredId({ id: input?.accountId }, "معرف الحساب مطلوب") }))
@@ -85,7 +100,7 @@ export const getOkxBalances = createServerFn({ method: "POST" })
       return { ...(await mod.fetchOkxBalances(data.accountId)), failed: null as string | null };
     } catch (e) {
       const { code, raw } = errorText(e);
-      return { coins: [], totalUsd: 0, overview: null, failed: core.okxErrorMessage(code, raw) };
+      return { coins: [], totalUsd: 0, overview: null, pay: null, failed: core.okxErrorMessage(code, raw) };
     }
   });
 

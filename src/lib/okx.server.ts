@@ -160,12 +160,17 @@ export async function renameOkxAccount(accountId: string, name: string) {
 
 /* ---------------- balances ---------------- */
 
-export type OkxCoin = { coin: string; funding: number; trading: number; total: number; usd: number };
+export type OkxCoin = { coin: string; funding: number; trading: number; pay: number; total: number; usd: number };
 
 /** What OKX itself reports per wallet; `null` when OKX did not return the overview. */
 export type OkxOverview = { total: number; parts: { name: string; usd: number }[] } | null;
 
-export async function fetchOkxBalances(accountId: string): Promise<{ coins: OkxCoin[]; totalUsd: number; overview: OkxOverview }> {
+export async function fetchOkxBalances(accountId: string): Promise<{
+  coins: OkxCoin[];
+  totalUsd: number;
+  overview: OkxOverview;
+  pay: import("./okx-pay").OkxPayBalance;
+}> {
   const c = await okxCreds(accountId);
   const [funding, trading] = await Promise.allSettled([
     okxCall("GET", "/api/v5/asset/balances", {}, c),
@@ -193,7 +198,7 @@ export async function fetchOkxBalances(accountId: string): Promise<{ coins: OkxC
   const map = new Map<string, OkxCoin>();
   const get = (coin: string) => {
     let row = map.get(coin);
-    if (!row) map.set(coin, (row = { coin, funding: 0, trading: 0, total: 0, usd: 0 }));
+    if (!row) map.set(coin, (row = { coin, funding: 0, trading: 0, pay: 0, total: 0, usd: 0 }));
     return row;
   };
   if (funding.status === "fulfilled") {
@@ -212,10 +217,13 @@ export async function fetchOkxBalances(accountId: string): Promise<{ coins: OkxC
       row.usd += Number(d.eqUsd ?? 0) || 0;
     }
   }
+  const { getOkxPayBalance } = await import("./okx-pay.server");
+  const pay = await getOkxPayBalance(accountId);
+  for (const coin of pay.coins) get(coin.coin).pay += coin.amount;
   const stable = new Set(["USDT", "USDC", "USD", "USDG", "FDUSD", "DAI"]);
   const coins = [...map.values()]
     .map((r) => {
-      const total = r.funding + r.trading;
+      const total = r.funding + r.trading + r.pay;
       const usd = stable.has(r.coin) ? total : r.usd;
       return { ...r, total, usd };
     })
@@ -224,7 +232,13 @@ export async function fetchOkxBalances(accountId: string): Promise<{ coins: OkxC
   if (funding.status === "fulfilled") {
     totalUsd += coins.filter((r) => stable.has(r.coin)).reduce((s, r) => s + r.funding, 0);
   }
-  return { coins, totalUsd: overviewUsd ?? totalUsd, overview };
+  const overviewIncludesPay = Boolean(overview?.parts.some((part) => part.name.toLowerCase() === "pay"));
+  return {
+    coins,
+    totalUsd: (overviewUsd ?? totalUsd) + (overviewIncludesPay ? 0 : pay.totalUsd),
+    overview,
+    pay,
+  };
 }
 
 /* ---------------- movements ---------------- */
