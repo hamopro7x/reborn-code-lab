@@ -9,7 +9,7 @@
 import { BYBIT_LIVE_KEYS } from "../bybit-refresh";
 /** بادئات مفاتيح الـqueries المتأثرة بكل جدول. */
 export const TABLE_QUERY_KEYS: Record<string, string[]> = {
-  staff_chat_events: ["staff-chat-state", "staff-chat-messages", "staff-chat-receipts"],
+  staff_chat_events: ["staff-chat-state", "staff-chat-messages", "staff-chat-receipts", "staff-chat-comments"],
   // ---- بيانات الشغل / المعاملات المركزية ----
   bybit_ledger: [
     ...BYBIT_LIVE_KEYS,

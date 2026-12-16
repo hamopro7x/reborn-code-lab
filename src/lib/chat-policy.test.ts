@@ -37,6 +37,7 @@ describe("review-only internal group SQL policy and atomic actions",()=>{
     await db.exec(readFileSync(new URL("../../supabase/manual/internal_group.sql",import.meta.url),"utf8"));
     await db.exec(readFileSync(new URL("../../supabase/manual/internal_group_targeted_read.sql",import.meta.url),"utf8"));
     await db.exec(readFileSync(new URL("../../supabase/manual/internal_group_any_file.sql",import.meta.url),"utf8"));
+    await db.exec(readFileSync(new URL("../../supabase/manual/internal_group_comments.sql",import.meta.url),"utf8"));
     await db.query("INSERT INTO user_roles VALUES($1,'admin',now())",[admin]);
   });
   afterAll(async()=>{await db.close();});
@@ -200,5 +201,51 @@ describe("review-only internal group SQL policy and atomic actions",()=>{
     const sorted=[a,b].sort();
     const rows=(await as<{result:{id:string}[]}>(employee,"SELECT staff_chat_read('2026-11-16T21:00:00Z',NULL,$1) result",[sorted[1]]))[0]?.result;
     expect(rows?.map(m=>m.id)).toEqual([sorted[0]]);
+  });
+  it("employees comment on individual messages with authenticated identity and no direct writes",async()=>{
+    const a=await send(), b=await send();
+    await as(employee,"SELECT staff_chat_comment_send($1,$2)",[a,"  تعليق الموظف  "]);
+    const rows=(await as<{result:{body:string;sender_id:string}[]}>(other,"SELECT staff_chat_comments_read($1) result",[a]))[0]?.result;
+    expect(rows).toEqual([expect.objectContaining({body:"تعليق الموظف",sender_id:employee})]);
+    expect((await as<{result:unknown[]}>(other,"SELECT staff_chat_comments_read($1) result",[b]))[0]?.result).toEqual([]);
+    await expect(as(customer,"SELECT staff_chat_comments_read($1)",[a])).rejects.toThrow("غير مصرح");
+    await expect(as(customer,"SELECT staff_chat_comment_send($1,$2)",[a,"hijack"])).rejects.toThrow("غير مصرح");
+    await expect(as(employee,"SELECT * FROM staff_chat_comments")).rejects.toThrow("permission denied");
+    await expect(as(employee,"INSERT INTO staff_chat_comments(message_id,sender_id,sender_name,body) VALUES($1,$2,'fake','fake')",[a,owner])).rejects.toThrow("permission denied");
+  });
+  it("comments retain group closure and mandatory acknowledgment restrictions",async()=>{
+    const id=await send(); await mutate(owner,"state",{open:false});
+    await expect(as(employee,"SELECT staff_chat_comment_send($1,'no')",[id])).rejects.toThrow("مغلق");
+    await as(admin,"SELECT staff_chat_comment_send($1,'admin')",[id]);
+    await mutate(owner,"state",{open:true});
+    const pending=await send(owner,{mandatory:true,mandatoryMentions:[employee]});
+    await expect(as(employee,"SELECT staff_chat_comment_send($1,'no')",[id])).rejects.toThrow("قراءة");
+    await mutate(employee,"ack",{id:pending});
+    await as(employee,"SELECT staff_chat_comment_send($1,'allowed')",[id]);
+  });
+  it("hidden and deleted parents deny comment access without deleting comment history",async()=>{
+    const id=await send(); await as(employee,"SELECT staff_chat_comment_send($1,'history')",[id]);
+    await mutate(owner,"hide",{id});
+    await expect(as(owner,"SELECT staff_chat_comments_read($1)",[id])).rejects.toThrow("غير متاحة");
+    await expect(as(owner,"SELECT staff_chat_comment_send($1,'no')",[id])).rejects.toThrow("غير متاحة");
+    expect((await as<{result:unknown[]}>(employee,"SELECT staff_chat_comments_read($1) result",[id]))[0]?.result).toHaveLength(1);
+    await mutate(owner,"delete",{id});
+    await expect(as(employee,"SELECT staff_chat_comments_read($1)",[id])).rejects.toThrow("غير متاحة");
+    await expect(as(employee,"SELECT staff_chat_comment_send($1,'no')",[id])).rejects.toThrow("غير متاحة");
+    expect((await db.query("SELECT body FROM staff_chat_comments WHERE message_id=$1",[id])).rows).toEqual([{body:"history"}]);
+  });
+  it("comment validation rejects empty, oversized and missing parents",async()=>{
+    const id=await send();
+    for(const text of [" ","x".repeat(2001)]) await expect(as(employee,"SELECT staff_chat_comment_send($1,$2)",[id,text])).rejects.toThrow("2000");
+    await expect(as(employee,"SELECT staff_chat_comment_send($1,'text')",[customer])).rejects.toThrow("غير متاحة");
+    await as(employee,"SELECT staff_chat_comment_send($1,$2)",[id,"x".repeat(2000)]);
+  });
+  it("comment cursor handles more than fifty comments sharing a timestamp",async()=>{
+    const id=await send();
+    await db.query("INSERT INTO staff_chat_comments(message_id,sender_id,sender_name,body,created_at) SELECT $1,$2,'Employee',n::text,'2026-12-16T12:00:00Z' FROM generate_series(1,65) n",[id,employee]);
+    const first=(await as<{result:{id:string;created_at:string}[]}>(employee,"SELECT staff_chat_comments_read($1) result",[id]))[0]?.result ?? [];
+    expect(first).toHaveLength(51); const last=first[49]; if(!last) throw new Error("missing cursor");
+    const second=(await as<{result:{id:string}[]}>(employee,"SELECT staff_chat_comments_read($1,$2,$3) result",[id,last.created_at,last.id]))[0]?.result ?? [];
+    expect(second).toHaveLength(15); expect(new Set([...first.slice(0,50),...second].map(c=>c.id)).size).toBe(65);
   });
 });
