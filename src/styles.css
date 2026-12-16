@@ -1047,7 +1047,7 @@
   gap: 10px;
   width: 100%;
   min-width: min(220px, 70vw);
-  height: auto;
+  height: 44px;
   margin-block-start: 8px;
   padding: 6px 10px;
   border-top: 1px solid color-mix(in oklab, var(--foreground) 10%, transparent);
@@ -1069,26 +1069,9 @@
   font-weight: 700;
 }
 .staff-chat-comment-label { min-width: 0; font-size: 14px; font-weight: 500; }
-.staff-chat-comment-timestamp {
-  grid-column: 1 / -1;
-  min-width: 0;
-  width: max-content;
-  max-width: 100%;
-  justify-self: right; /* same snug size on every message */
-  padding: 6px 10px;
-  border: 1px solid color-mix(in oklab, var(--foreground) 12%, transparent);
-  border-radius: 9px;
-  background: color-mix(in oklab, var(--chat-comment-strip) 80%, var(--background));
-  white-space: nowrap;
-  text-align: right;
-  color: var(--muted-foreground);
-  font-size: 12px;
-  font-weight: 400;
-  line-height: 18px;
-}
 .staff-chat-comment-trigger.is-plain { grid-template-columns: minmax(0, 1fr) auto; }
 .staff-chat-comment-trigger.is-employee {
-  height: auto;
+  height: 48px;
   padding: 8px 14px;
   border: 0;
   border-radius: 14px;
