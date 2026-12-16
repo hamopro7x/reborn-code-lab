@@ -2125,6 +2125,7 @@ export type Database = {
       }
       staff_chat_attachments: {
         Row: {
+          comment_id: string | null
           created_at: string
           id: string
           message_id: string | null
@@ -2137,6 +2138,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          comment_id?: string | null
           created_at?: string
           id?: string
           message_id?: string | null
@@ -2148,6 +2150,7 @@ export type Database = {
           uploader_id: string
         }
         Update: {
+          comment_id?: string | null
           created_at?: string
           id?: string
           message_id?: string | null
@@ -2159,6 +2162,13 @@ export type Database = {
           uploader_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "staff_chat_attachments_comment_id_fkey"
+            columns: ["comment_id"]
+            isOneToOne: false
+            referencedRelation: "staff_chat_comments"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "staff_chat_attachments_message_id_fkey"
             columns: ["message_id"]
@@ -3364,8 +3374,12 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      staff_chat_comment_reserve: {
+        Args: { p_mime: string; p_name: string; p_size: number }
+        Returns: Json
+      }
       staff_chat_comment_send: {
-        Args: { p_body: string; p_message: string }
+        Args: { p_attachments: string[]; p_body: string; p_message: string }
         Returns: Json
       }
       staff_chat_comments_read: {

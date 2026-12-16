@@ -66,18 +66,41 @@ export async function chatRead(db: any, userId: string, before?: string, id?: st
   return attachmentUrls(db, messages as ChatMessage[]);
 }
 
-export async function chatUpload(db: any, userId: string, file: File) {
+export async function chatUpload(db: any, userId: string, file: File, target: "message" | "comment" = "message") {
   if (!await chatRole(db, userId)) throw new Error("غير مصرح");
   if (file.size > 25 * 1024 * 1024) throw new Error("الحد الأقصى للمرفق 25 ميجابايت");
   const declaredMime = file.type.split(";")[0] ?? "";
   const bytes = new Uint8Array(await file.arrayBuffer());
   const { mime } = validateChatFile(file.name, declaredMime, bytes);
-  const reservation = await chatRpc(db, "staff_chat_mutate", {
-    p_action: "reserve", p_data: { name: file.name, mime, size: bytes.length },
-  });
+  // Comments stay open while the group is closed, so they reserve through their own caller-scoped RPC.
+  const reservation = target === "comment"
+    ? await chatRpc(db, "staff_chat_comment_reserve", { p_name: file.name, p_mime: mime, p_size: bytes.length })
+    : await chatRpc(db, "staff_chat_mutate", { p_action: "reserve", p_data: { name: file.name, mime, size: bytes.length } });
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { error } = await supabaseAdmin.storage.from(CHAT_BUCKET).upload(reservation.path, bytes, { contentType: mime, upsert: false });
   if (error) throw new Error("فشل رفع الملف؛ لم يتم إرسال المرفق");
   await chatRpc(supabaseAdmin, "staff_chat_upload_ready", { p_id: reservation.id, p_user: userId });
   return { id: reservation.id as string, name: file.name, mime, size: bytes.length };
+}
+
+type CommentRow = { id: string; attachments?: { id: string; url?: string }[] };
+/** Signs comment files. Rows come from the caller-scoped read RPC, which already checked the parent message. */
+export async function commentAttachmentUrls<T extends CommentRow>(comments: T[]) {
+  const owners = new Map<string, string>();
+  for (const comment of comments) for (const attachment of comment.attachments ?? []) owners.set(attachment.id, comment.id);
+  if (!owners.size) return comments;
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: rows, error } = await supabaseAdmin.from("staff_chat_attachments" as never).select("id,path,mime,name,comment_id").in("id", [...owners.keys()]);
+  if (error || !rows) throw new Error("تعذر تحميل المرفق");
+  const byId = new Map((rows as unknown as { id: string; path: string; mime: string; name: string; comment_id: string | null }[]).map((row) => [row.id, row]));
+  await Promise.all(comments.flatMap((comment) => (comment.attachments ?? []).map(async (attachment) => {
+    const data = byId.get(attachment.id);
+    // Never sign a file that is not attached to the comment the caller was allowed to read.
+    if (!data || data.comment_id !== comment.id) throw new Error("تعذر تحميل المرفق");
+    const { data: signed, error: signError } = await supabaseAdmin.storage.from(CHAT_BUCKET)
+      .createSignedUrl(data.path, 60, /^(image|audio|video)\//.test(data.mime) ? undefined : { download: data.name });
+    if (signError || !signed?.signedUrl) throw new Error("تعذر فتح المرفق");
+    attachment.url = signed.signedUrl;
+  })));
+  return comments;
 }

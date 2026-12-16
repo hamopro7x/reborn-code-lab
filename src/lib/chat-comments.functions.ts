@@ -1,21 +1,30 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { chatRpc } from "./chat.server";
+import { chatRpc, chatUpload, commentAttachmentUrls } from "./chat.server";
+import type { ChatAttachment } from "./chat-rules";
 
-export type ChatComment = { id: string; message_id: string; sender_id: string; sender_name: string; body: string; created_at: string };
+export type ChatComment = { id: string; message_id: string; sender_id: string; sender_name: string; body: string; created_at: string; attachments?: ChatAttachment[] };
 export const getChatComments = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((input) => z.object({ messageId: z.string().uuid(), after: z.object({ date: z.string().datetime({ offset: true }), id: z.string().uuid() }).optional() }).parse(input))
   .handler(async ({ context, data }) => {
     const { data: rows, error } = await context.supabase.rpc("staff_chat_comments_read" as never, {
       p_message: data.messageId, p_after: data.after?.date ?? null, p_after_id: data.after?.id ?? null,
     } as never);
-    if (error?.code === "PGRST202" || error?.code === "42883") return { installed: false, rows: [] as ChatComment[], hasMore: false };
     if (error) throw new Error("تعذر تحميل التعليقات؛ حاول مرة أخرى");
-    const comments = rows as unknown as ChatComment[];
-    return { installed: true, rows: comments.slice(0, 50), hasMore: comments.length > 50 };
+    const comments = await commentAttachmentUrls((rows as unknown as ChatComment[]).slice(0, 50));
+    return { rows: comments, hasMore: (rows as unknown as ChatComment[]).length > 50 };
   });
 
 export const sendChatComment = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
-  .inputValidator((input) => z.object({ messageId: z.string().uuid(), body: z.string().trim().min(1).max(2000) }).parse(input))
-  .handler(({ context, data }) => chatRpc(context.supabase, "staff_chat_comment_send", { p_message: data.messageId, p_body: data.body }));
+  .inputValidator((input) => z.object({ messageId: z.string().uuid(), body: z.string().trim().max(2000), attachments: z.array(z.string().uuid()).max(10).default([]) })
+    .refine((value) => value.body.length > 0 || value.attachments.length > 0, "اكتب تعليق أو أرفق ملف").parse(input))
+  .handler(({ context, data }) => chatRpc(context.supabase, "staff_chat_comment_send", { p_message: data.messageId, p_body: data.body, p_attachments: data.attachments }));
+
+export const uploadChatCommentFile = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((input) => {
+    if (!(input instanceof FormData)) throw new Error("ملف غير صالح");
+    const file = input.get("file");
+    if (!(file instanceof File)) throw new Error("اختر ملفًا");
+    return file;
+  }).handler(({ context, data }) => chatUpload(context.supabase, context.userId, data, "comment"));
