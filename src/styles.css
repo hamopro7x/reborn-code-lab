@@ -1095,9 +1095,6 @@
 }
 .staff-chat-comments-dialog > button:last-child { display: none; }
 .staff-chat-comments-window { height: 100%; }
-@media (min-width: 640px) {
-  .staff-chat-comments-dialog { width: min(920px, calc(100vw - 48px)); height: min(820px, calc(100dvh - 48px)); border-radius: 10px; }
-}
 .staff-chat-message-actions { position: absolute; top: -4px; left: -24px; opacity: 0; }
 .staff-chat-bubble:hover .staff-chat-message-actions,
 .staff-chat-bubble:focus-within .staff-chat-message-actions { opacity: 1; }
