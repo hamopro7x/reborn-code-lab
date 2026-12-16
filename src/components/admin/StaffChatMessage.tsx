@@ -114,10 +114,10 @@ export function StaffChatMessage({ message, state, act, forced = false }: {
         </DialogContent>
       </Dialog>
     </>}
+    {!forced && !message.deleted_at && <StaffChatComments message={message} state={state} />}
     <span className={forced ? "mt-1 flex justify-end text-muted-foreground text-xs" : "staff-chat-message-meta text-muted-foreground"} dir="ltr">
       <time className="min-w-0 whitespace-normal" dir="ltr" dateTime={message.created_at} title={formatChatTimestamp(message.created_at)}>{formatChatTimestamp(message.created_at)}</time>
     </span>
-    {!forced && !message.deleted_at && <StaffChatComments message={message} state={state} />}
     {viewer !== null && viewer >= 0 && <StaffChatImageViewer images={images} index={viewer} caption={message.body} sender={outgoing ? "أنت" : message.sender_name} createdAt={message.created_at} onClose={() => setViewer(null)} />}
   </article>;
 }
