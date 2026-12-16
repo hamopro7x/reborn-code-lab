@@ -1038,6 +1038,35 @@
 .staff-chat-mandatory { color: var(--chat-mandatory-label); }
 .staff-chat-mention { color: var(--chat-mention, oklch(0.88 0.13 145)); }
 .staff-chat-bubble a { color: var(--chat-sender); }
+.staff-chat-comment-trigger {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: min(220px, 70vw);
+  height: 44px;
+  margin-block-start: 8px;
+  padding: 6px 10px;
+  border-top: 1px solid color-mix(in oklab, var(--foreground) 10%, transparent);
+  border-radius: 6px;
+  background: color-mix(in oklab, var(--foreground) 4%, transparent);
+  color: var(--chat-sender);
+  text-align: start;
+}
+.staff-chat-comment-trigger:hover { background: color-mix(in oklab, var(--foreground) 8%, transparent); }
+.staff-chat-comment-avatar {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-size: 13px;
+  font-weight: 700;
+}
+.staff-chat-comment-label { min-width: 0; font-size: 14px; font-weight: 500; }
 .staff-chat-message-actions { position: absolute; top: -4px; left: -24px; opacity: 0; }
 .staff-chat-bubble:hover .staff-chat-message-actions,
 .staff-chat-bubble:focus-within .staff-chat-message-actions { opacity: 1; }

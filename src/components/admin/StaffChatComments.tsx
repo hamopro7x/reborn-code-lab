@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { MessageSquare, Loader2 } from "lucide-react";
+import { ChevronLeft, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -32,8 +32,13 @@ export function StaffChatComments({ message, state }: { message: ChatMessage; st
   });
   const installed = comments.data?.pages[0]?.installed;
   const canSend = installed && state.enabled && (state.open || state.role === "admin") && !state.pending.length && !message.deleted_at;
+  const viewerInitial = state.members.find((member) => member.id === state.userId)?.name.trim().slice(0, 1) || "؟";
   return <>
-    <Button size="sm" variant="ghost" className="mt-2 h-8 text-xs" onClick={() => setOpen(true)}><MessageSquare className="size-3.5" />التعليقات</Button>
+    <Button type="button" variant="ghost" className="staff-chat-comment-trigger" aria-label="تعليق على الرسالة" onClick={() => setOpen(true)}>
+      <span className="staff-chat-comment-avatar" aria-hidden="true">{viewerInitial}</span>
+      <span className="staff-chat-comment-label">تعليق</span>
+      <ChevronLeft className="size-4 shrink-0" aria-hidden="true" />
+    </Button>
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent dir="rtl" className="admin-theme max-h-[85dvh] w-[calc(100%-32px)] sm:max-w-lg overflow-y-auto rounded-lg">
         <DialogTitle className="text-start">تعليقات الرسالة</DialogTitle>
