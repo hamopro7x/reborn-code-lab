@@ -26,6 +26,7 @@ export function StaffChatComments({ message, state }: { message: ChatMessage; st
   const viewerInitial = state.members.find((member) => member.id === state.userId)?.name.trim().slice(0, 1) || "؟";
   return <>
     <Button type="button" variant="ghost" className={`staff-chat-comment-trigger${admin ? "" : " is-employee"}${admin && senderIsAdmin ? " is-plain" : ""}`} aria-label={admin ? "تعليقات الرسالة" : "كتابة تعليق على الرسالة"} onClick={() => setOpen(true)}>
+      <time className="staff-chat-comment-timestamp" dir="ltr" dateTime={message.created_at} title={formatChatTimestamp(message.created_at)}>{formatChatTimestamp(message.created_at)}</time>
       {admin ? !senderIsAdmin && <span className="staff-chat-comment-avatar" aria-hidden="true">{viewerInitial}</span>
         : <MessageCircleMore className="size-5 shrink-0" aria-hidden="true" />}
       <span className="staff-chat-comment-label">{admin ? "التعليقات" : "كتابة تعليق"}</span>
