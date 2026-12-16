@@ -1072,12 +1072,14 @@
 .staff-chat-comment-timestamp {
   grid-column: 1 / -1;
   min-width: 0;
+  width: max-content;
+  max-width: 100%;
+  justify-self: right; /* same snug size on every message */
   padding: 6px 10px;
   border: 1px solid color-mix(in oklab, var(--foreground) 12%, transparent);
   border-radius: 9px;
   background: color-mix(in oklab, var(--chat-comment-strip) 80%, var(--background));
-  white-space: normal;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
   text-align: right;
   color: var(--muted-foreground);
   font-size: 12px;
