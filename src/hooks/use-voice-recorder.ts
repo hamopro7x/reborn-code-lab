@@ -23,9 +23,13 @@ export function useVoiceRecorder(onDone: (file: File) => void, onError: (message
     return () => window.clearInterval(timer);
   }, [recording, paused]);
   const start = async () => {
+    let acquired: MediaStream | null = null;
     try {
       if (!navigator.mediaDevices || typeof MediaRecorder === "undefined") throw new Error("التسجيل غير متاح في المتصفح؛ تقدر ترفع ملف صوتي");
-      const mic = await navigator.mediaDevices.getUserMedia({ audio: true }); stream.current = mic;
+      const mic = await navigator.mediaDevices.getUserMedia({ audio: true }); acquired = mic;
+      // The window may have closed while the browser was asking for the microphone.
+      if (!active.current) { mic.getTracks().forEach((track) => track.stop()); return; }
+      stream.current = mic;
       const type = ["audio/webm", "audio/mp4", "audio/ogg"].find((mime) => MediaRecorder.isTypeSupported(mime));
       const rec = new MediaRecorder(mic, { ...(type ? { mimeType: type } : {}), audioBitsPerSecond: 32000 }); recorder.current = rec;
       const chunks: Blob[] = []; let total = 0;
@@ -37,7 +41,7 @@ export function useVoiceRecorder(onDone: (file: File) => void, onError: (message
         if (active.current && !discard.current) done.current(new File(chunks, `تسجيل-${Date.now()}.${extension}`, { type: mime }));
       };
       discard.current = false; setSeconds(0); setPaused(false); rec.start(1000); setRecording(true);
-    } catch (error) { onError(error instanceof Error ? error.message : "تعذر تشغيل الميكروفون"); }
+    } catch (error) { acquired?.getTracks().forEach((track) => track.stop()); onError(error instanceof Error ? error.message : "تعذر تشغيل الميكروفون"); }
   };
   const stop = (keep: boolean) => { discard.current = !keep; const rec = recorder.current; if (rec && rec.state !== "inactive") rec.stop(); else { setRecording(false); setPaused(false); } };
   const togglePause = () => { const rec = recorder.current; if (!rec) return; if (rec.state === "recording") { rec.pause(); setPaused(true); } else if (rec.state === "paused") { rec.resume(); setPaused(false); } };
