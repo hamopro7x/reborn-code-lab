@@ -2204,6 +2204,45 @@ export type Database = {
           },
         ]
       }
+      staff_chat_comments: {
+        Row: {
+          body: string
+          created_at: string
+          id: string
+          message_id: string
+          sender_id: string
+          sender_name: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          created_at?: string
+          id?: string
+          message_id: string
+          sender_id: string
+          sender_name: string
+          updated_at?: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: string
+          message_id?: string
+          sender_id?: string
+          sender_name?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "staff_chat_comments_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "staff_chat_messages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       staff_chat_events: {
         Row: {
           id: boolean
@@ -3324,6 +3363,14 @@ export type Database = {
       staff_chat_can_read_work: {
         Args: Record<PropertyKey, never>
         Returns: boolean
+      }
+      staff_chat_comment_send: {
+        Args: { p_body: string; p_message: string }
+        Returns: Json
+      }
+      staff_chat_comments_read: {
+        Args: { p_after?: string; p_after_id?: string; p_message: string }
+        Returns: Json
       }
       staff_chat_mutate: {
         Args: { p_action: string; p_data?: Json }

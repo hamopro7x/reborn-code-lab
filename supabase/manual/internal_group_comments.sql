@@ -1,4 +1,4 @@
--- Additive, review-only: apply only after the owner approves. No old messages change.
+-- Additive: installed on owner request. No old messages change.
 BEGIN;
 CREATE TABLE public.staff_chat_comments (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -35,12 +35,10 @@ GRANT EXECUTE ON FUNCTION public.staff_chat_comments_read(uuid,timestamptz,uuid)
 
 CREATE FUNCTION public.staff_chat_comment_send(p_message uuid,p_body text) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
-DECLARE uid uuid:=auth.uid(); grp public.staff_chat_group; mid uuid; display_name text;
+DECLARE uid uuid:=auth.uid(); mid uuid; display_name text;
 BEGIN
   IF uid IS NULL OR NOT private.is_staff(uid) THEN RAISE EXCEPTION 'غير مصرح'; END IF;
-  SELECT * INTO grp FROM public.staff_chat_group WHERE id FOR UPDATE;
-  IF NOT FOUND THEN RAISE EXCEPTION 'الجروب غير مهيأ'; END IF;
-  IF NOT grp.is_open AND NOT private.is_admin(uid) THEN RAISE EXCEPTION 'الجروب مغلق للإرسال'; END IF;
+  -- Comments stay open even while the group is closed for sending (owner decision).
   IF public.staff_chat_blocked(uid) THEN RAISE EXCEPTION 'أكد قراءة الرسائل الإجبارية أولًا'; END IF;
   PERFORM 1 FROM public.staff_chat_messages m WHERE m.id=p_message AND m.deleted_at IS NULL
     AND NOT EXISTS(SELECT 1 FROM public.staff_chat_hidden h WHERE h.message_id=m.id AND h.user_id=uid) FOR UPDATE;

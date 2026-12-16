@@ -33,7 +33,7 @@ export function StaffChatComments({ message, state }: { message: ChatMessage; st
     onError: (error) => toast.error(error instanceof Error ? error.message : "تعذر إرسال التعليق"),
   });
   const installed = comments.data?.pages[0]?.installed;
-  const canSend = installed && state.enabled && (state.open || state.role === "admin") && !state.pending.length && !message.deleted_at;
+  const canSend = installed && state.enabled && !state.pending.length && !message.deleted_at;
   const admin = state.role === "admin";
   const senderIsAdmin = state.members.find((member) => member.id === message.sender_id)?.role === "admin";
   const viewerInitial = state.members.find((member) => member.id === state.userId)?.name.trim().slice(0, 1) || "؟";
@@ -63,7 +63,7 @@ export function StaffChatComments({ message, state }: { message: ChatMessage; st
             <section aria-label="قائمة التعليقات" className="relative flex min-h-full flex-col justify-end">
               {comments.isPending && <p role="status" className="text-sm text-muted-foreground">جاري تحميل التعليقات…</p>}
               {comments.isError && <div className="space-y-2"><p className="text-sm text-destructive">تعذر تحميل التعليقات</p><Button variant="outline" size="sm" onClick={() => void comments.refetch()}>إعادة المحاولة</Button></div>}
-              {installed === false && <p className="text-sm text-muted-foreground">التعليقات محتاجة تفعيل حفظها من المالك أولًا.</p>}
+              {installed === false && <p className="text-sm text-muted-foreground">تعذر تحميل التعليقات حاليًا؛ حاول بعد شوية.</p>}
               {rows.map((comment) => <article key={comment.id} dir="rtl" className={`staff-chat-bubble min-w-0 ${comment.sender_id === state.userId ? "staff-chat-outgoing" : "staff-chat-incoming"}`}>
                 {comment.sender_id !== state.userId && <p className="staff-chat-message-heading staff-chat-sender text-[13px] font-bold break-words">{comment.sender_name}</p>}
                 <p className="staff-chat-message-text whitespace-pre-wrap break-words text-[15px]">{comment.body}</p>
@@ -77,7 +77,7 @@ export function StaffChatComments({ message, state }: { message: ChatMessage; st
               <Textarea aria-label="نص التعليق" placeholder="اكتب تعليق…" value={body} onChange={(event) => setBody(event.target.value)} maxLength={2000} disabled={mutation.isPending} className="staff-chat-textarea min-w-0 flex-1"
                 onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); submit(); } }} />
               <Button type="submit" size="icon" className="staff-chat-send shrink-0" title="إرسال التعليق" aria-label="إرسال التعليق" disabled={!body.trim() || mutation.isPending}>{mutation.isPending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}</Button>
-            </form> : installed && <p className="text-sm text-muted-foreground">{state.pending.length ? "أكد قراءة الرسائل الإجبارية الأول عشان تقدر تعلّق." : "الجروب مقفول للتعليقات حاليًا."}</p>}
+            </form> : installed && <p className="text-sm text-muted-foreground">{state.pending.length ? "أكد قراءة الرسائل الإجبارية الأول عشان تقدر تعلّق." : "التعليق مش متاح على الرسالة دي."}</p>}
           </section>
         </div>
       </DialogContent>

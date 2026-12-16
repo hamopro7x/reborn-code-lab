@@ -213,9 +213,9 @@ describe("review-only internal group SQL policy and atomic actions",()=>{
     await expect(as(employee,"SELECT * FROM staff_chat_comments")).rejects.toThrow("permission denied");
     await expect(as(employee,"INSERT INTO staff_chat_comments(message_id,sender_id,sender_name,body) VALUES($1,$2,'fake','fake')",[a,owner])).rejects.toThrow("permission denied");
   });
-  it("comments retain group closure and mandatory acknowledgment restrictions",async()=>{
+  it("comments stay open while the group is closed and keep the mandatory acknowledgment restriction",async()=>{
     const id=await send(); await mutate(owner,"state",{open:false});
-    await expect(as(employee,"SELECT staff_chat_comment_send($1,'no')",[id])).rejects.toThrow("مغلق");
+    await as(employee,"SELECT staff_chat_comment_send($1,'open')",[id]);
     await as(admin,"SELECT staff_chat_comment_send($1,'admin')",[id]);
     await mutate(owner,"state",{open:true});
     const pending=await send(owner,{mandatory:true,mandatoryMentions:[employee]});
