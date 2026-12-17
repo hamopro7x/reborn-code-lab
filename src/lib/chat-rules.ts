@@ -67,6 +67,7 @@ export type ChatMessage = {
   mandatory: boolean; deleted_at: string | null; attachments: ChatAttachment[];
   mentions: string[]; mandatory_mentions?: string[] | null; poll: { question: string; options: string[]; multiple: boolean } | null;
   votes: { user_id: string; name: string; choices: number[]; voted_at: string }[];
+  has_employee_comment?: boolean;
 };
 export type ChatState = {
   enabled: boolean; userId: string; role: string; owner: boolean; open: boolean;

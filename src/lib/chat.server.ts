@@ -63,7 +63,33 @@ export async function chatState(db: any, userId: string): Promise<ChatState> {
 export async function chatRead(db: any, userId: string, before?: string, id?: string, beforeId?: string) {
   if (!await chatRole(db, userId)) throw new Error("غير مصرح");
   const messages = await chatRpc(db, "staff_chat_read", { p_before: before ?? null, p_id: id ?? null, p_before_id: beforeId ?? null });
-  return attachmentUrls(db, messages as ChatMessage[]);
+  const visible = messages as ChatMessage[];
+  await markEmployeeComments(visible);
+  return attachmentUrls(db, visible);
+}
+
+/** Only enrich IDs already returned by the caller-scoped message RPC. */
+export async function markEmployeeComments(messages: ChatMessage[], adminDb?: any) {
+  const remaining = new Set(messages.filter((message) => !message.deleted_at).map((message) => message.id));
+  if (!remaining.size) return;
+  const db = adminDb ?? (await import("@/integrations/supabase/client.server")).supabaseAdmin;
+  const { data: roles, error: roleError } = await db.from("user_roles").select("user_id,role").in("role", ["employee", "admin"]);
+  if (roleError) throw new Error("تعذر التحقق من تعليقات الموظفين");
+  const admins = new Set((roles ?? []).filter((row: { role: string }) => row.role === "admin").map((row: { user_id: string }) => row.user_id));
+  const employees = [...new Set<string>((roles ?? []).filter((row: { user_id: string; role: string }) => row.role === "employee" && !admins.has(row.user_id)).map((row: { user_id: string }) => row.user_id))];
+  const marked = new Set<string>();
+  let cursor: string | undefined;
+  while (employees.length && remaining.size) {
+    let query = db.from("staff_chat_comments").select("id,message_id").in("message_id", [...remaining]).in("sender_id", employees).order("id").limit(1000);
+    if (cursor) query = query.gt("id", cursor);
+    const { data: rows, error } = await query;
+    if (error) throw new Error("تعذر التحقق من تعليقات الموظفين");
+    for (const row of rows ?? []) { marked.add(row.message_id); remaining.delete(row.message_id); }
+    if (!rows?.length || rows.length < 1000) break;
+    cursor = rows.at(-1)?.id;
+    if (!cursor) break;
+  }
+  for (const message of messages) message.has_employee_comment = marked.has(message.id);
 }
 
 export async function chatUpload(db: any, userId: string, file: File, target: "message" | "comment" = "message") {
