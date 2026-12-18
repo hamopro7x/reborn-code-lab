@@ -929,6 +929,53 @@
 .staff-chat-media-open { display: block; width: 100%; padding: 0; border: 0; background: transparent; cursor: zoom-in; }
 .staff-chat-media-open img { transition: filter 120ms ease; }
 .staff-chat-media-open:hover img { filter: brightness(1.06); }
+.staff-chat-bubble.staff-chat-bubble-album {
+  width: 420px;
+  padding: 4px 4px 6px;
+  background: var(--chat-incoming);
+  border-radius: 10px;
+}
+.staff-chat-bubble.staff-chat-bubble-album.staff-chat-outgoing { background: var(--chat-outgoing); }
+.staff-chat-bubble-album:has(.staff-chat-image-album-1) { width: 340px; }
+.staff-chat-image-album {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  overflow: hidden;
+  border-radius: 7px;
+  padding: 0;
+  direction: ltr;
+}
+.staff-chat-image-album-1 { grid-template-columns: minmax(0, 1fr); }
+.staff-chat-image-album-2 { grid-template-columns: minmax(0, 1fr); }
+.staff-chat-album-tile {
+  position: relative;
+  display: block;
+  min-width: 0;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 6px;
+  background: var(--muted);
+  cursor: zoom-in;
+}
+.staff-chat-image-album-1 .staff-chat-album-tile { aspect-ratio: 3 / 4; max-height: 440px; }
+.staff-chat-image-album-2 .staff-chat-album-tile { aspect-ratio: 2 / 1; }
+.staff-chat-image-album-3 .staff-chat-album-tile:first-child { grid-column: 1 / -1; aspect-ratio: 2 / 1; }
+.staff-chat-album-tile img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.staff-chat-album-tile:focus-visible { outline: 2px solid var(--primary); outline-offset: -3px; }
+.staff-chat-album-more {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: color-mix(in oklab, var(--background) 65%, transparent);
+  color: var(--foreground);
+  font-size: 38px;
+  font-weight: 600;
+}
 /* Full-screen picture viewer, opened inside the site instead of a new tab. */
 .staff-chat-viewer {
   --viewer-backdrop: oklch(0.195 0 0);
@@ -1029,7 +1076,7 @@
   .staff-chat-viewer-nav.is-next { right: 8px; }
 }
 .staff-chat-media img, .staff-chat-media video { display: block; max-width: 100%; max-height: 384px; }
-.staff-chat-bubble-media > *:not(.staff-chat-media):not(.staff-chat-message-actions) { padding-inline: 10px; }
+.staff-chat-bubble-media > *:not(.staff-chat-media):not(.staff-chat-image-album):not(.staff-chat-message-actions) { padding-inline: 10px; }
 .staff-chat-bubble-media .staff-chat-message-meta {
   margin-block-start: 8px;
   padding-inline: 10px;

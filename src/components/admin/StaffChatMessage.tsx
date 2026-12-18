@@ -41,7 +41,7 @@ export function StaffChatMessage({ message, state, act, forced = false }: {
     <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>إلغاء</Button></div>
     : message.body.trim() && <p className={`${forced ? "mt-2 whitespace-pre-wrap break-words leading-8" : "staff-chat-message-text whitespace-pre-wrap break-words"} ${message.mandatory ? "text-[17px]" : "text-[15px]"}`}>{chatLinks(message.body).map((part, i) => part.url ?
       <a key={i} className="text-primary underline break-all" href={part.url} target="_blank" rel="noopener noreferrer">{part.text}</a> : <span key={i}>{part.text}</span>)}</p>;
-  return <article id={`chat-message-${message.id}`} className={forced ? "py-4 min-w-0" : `staff-chat-bubble min-w-0${hasMedia ? " staff-chat-bubble-media" : ""}${hasCaption ? " staff-chat-bubble-caption" : ""}${voiceOnly ? " staff-chat-bubble-voice" : ""} ${message.sender_id === state.userId ? "staff-chat-outgoing" : "staff-chat-incoming"}`} dir="rtl">
+  return <article id={`chat-message-${message.id}`} className={forced ? "py-4 min-w-0" : `staff-chat-bubble min-w-0${hasMedia ? " staff-chat-bubble-media" : ""}${images.length ? " staff-chat-bubble-album" : ""}${hasCaption ? " staff-chat-bubble-caption" : ""}${voiceOnly ? " staff-chat-bubble-voice" : ""} ${message.sender_id === state.userId ? "staff-chat-outgoing" : "staff-chat-incoming"}`} dir="rtl">
     {(forced || !outgoing || message.mandatory) && <div className="staff-chat-message-heading flex flex-wrap items-center gap-2 text-sm">
       {(forced || !outgoing) &&
       <span className={forced ? "font-bold" : "staff-chat-sender font-bold text-[13px]"}>{message.sender_name}</span>
@@ -51,13 +51,17 @@ export function StaffChatMessage({ message, state, act, forced = false }: {
     {message.deleted_at ? <p className="mt-2 text-muted-foreground text-[15px]">تم حذف الرسالة لدى الجميع</p> : <>
       {!hasMedia && messageText}
       {message.mentions?.length > 0 && <div className="staff-chat-mention mt-2 flex flex-wrap gap-2 text-xs">{mentionsAllChatEmployees(message.mentions, state.members) ? <span>@الكل</span> : message.mentions.map((id) => <span key={id}>@{state.members.find((m) => m.id === id)?.name ?? "موظف"}</span>)}</div>}
-      {(message.attachments ?? []).map((attachment) => {
+      {images.length > 0 && <div className={`staff-chat-image-album staff-chat-image-album-${Math.min(images.length, 4)}`}>
+        {images.slice(0, 4).map((image, index) => <button key={image.id} type="button" className="staff-chat-album-tile" title="فتح الصورة"
+          aria-label={index === 3 && images.length > 4 ? `فتح ${image.name} و${images.length - 4} صور إضافية` : `فتح ${image.name}`}
+          onClick={() => setViewer(viewerIndex(index, images.length))}>
+          <img src={image.url} alt={image.name} loading="lazy" />
+          {index === 3 && images.length > 4 && <span className="staff-chat-album-more" dir="ltr">+{images.length - 4}</span>}
+        </button>)}
+      </div>}
+      {(message.attachments ?? []).filter((attachment) => !(attachment.url && attachment.mime.startsWith("image/"))).map((attachment) => {
         const media = !!attachment.url && /^(image|video)\//.test(attachment.mime);
         return <div className={media ? "staff-chat-media" : "mt-3 max-w-lg"} key={attachment.id}>
-        {attachment.url && attachment.mime.startsWith("image/") && <button type="button" className="staff-chat-media-open" title="فتح الصورة" aria-label={`فتح ${attachment.name}`}
-          onClick={() => setViewer(viewerIndex(images.findIndex((image) => image.id === attachment.id), images.length))}>
-          <img className="max-h-96 max-w-full rounded-[10px] object-contain" src={attachment.url} alt={attachment.name} loading="lazy" />
-        </button>}
         {attachment.url && attachment.mime.startsWith("video/") && <video className="max-h-96 max-w-full rounded-[10px]" controls preload="metadata" src={attachment.url} />}
         {attachment.url && attachment.mime.startsWith("audio/") && <StaffChatVoice src={attachment.url} sender={message.sender_name ?? ""} seed={attachment.id} />}
         {attachment.url && !/^(image|video|audio)\//.test(attachment.mime) && <a href={attachment.url} download={attachment.name} target="_blank" rel="noopener noreferrer" className="inline-flex gap-2 items-center text-xs text-primary break-all mt-1"><Download className="size-3 shrink-0" />{attachment.name} · {(attachment.size / 1024 / 1024).toFixed(2)} MB</a>}
