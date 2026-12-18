@@ -20,6 +20,7 @@ import { allChatEmployeeIds, canOpenChatSettings, CHAT_MAX_BYTES, type ChatAttac
 import { StaffChatMessage, type ChatAction } from "./StaffChatMessage";
 import { StaffChatMediaPreview } from "./StaffChatMediaPreview";
 import { StaffChatVoice } from "./StaffChatVoice";
+import { mergeChatTargetMessage, selectedChatComment } from "@/lib/chat-comment-rules";
 
 export function StaffChat({ targetId }: { targetId?: string }) {
   const qc = useQueryClient();
@@ -28,6 +29,13 @@ export function StaffChat({ targetId }: { targetId?: string }) {
   const stateQ = useQuery({ queryKey: ["staff-chat-state"], queryFn: () => stateFn(), refetchOnMount: "always", refetchInterval: livePoll(5000), retry: 3, retryDelay: chatRetryDelay });
   const [before, setBefore] = useState<{ date: string; id: string }>();
   const messages = useQuery({ queryKey: ["staff-chat-messages", before], queryFn: () => readFn({ data: { before: before?.date, beforeId: before?.id } }), enabled: stateQ.data?.enabled !== false, staleTime: 0, refetchOnMount: "always", refetchInterval: livePoll(2000), retry: 3, retryDelay: chatRetryDelay });
+  const targetedMessage = useQuery({ queryKey: ["staff-chat-messages", "target", targetId],
+    queryFn: () => readFn({ data: { id: targetId! } }), enabled: !!targetId && stateQ.data?.enabled !== false,
+    staleTime: 0, refetchInterval: livePoll(5000), retry: 3, retryDelay: chatRetryDelay });
+  const displayedMessages = mergeChatTargetMessage(messages.data ?? [], targetedMessage.data);
+  const [activeComments, setActiveComments] = useState<{ parentId: string; commentId?: string } | null>(null);
+  const targetedCommentId = selectedChatComment(stateQ.data, targetId);
+  useEffect(() => { if (targetId && targetedCommentId) setActiveComments({ parentId: targetId, commentId: targetedCommentId }); }, [targetId, targetedCommentId]);
   const messagesPhase = chatReadPhase(messages.data, messages.isError);
   const [text, setText] = useState(""); const [files, setFiles] = useState<ChatAttachment[]>([]);
   const [mediaSelection, setMediaSelection] = useState<File[]>([]);
@@ -145,10 +153,10 @@ export function StaffChat({ targetId }: { targetId?: string }) {
   // Mandatory/mention links show the full group and jump to the target message.
   const targetScrolled = useRef<string | null>(null);
   useEffect(() => {
-    if (!targetId || before || !messages.data?.length || unread.length || targetScrolled.current === targetId) return;
+    if (!targetId || !displayedMessages.length || targetScrolled.current === targetId) return;
     const el = document.getElementById(`chat-message-${targetId}`);
     if (el) { el.scrollIntoView({ block: "center" }); targetScrolled.current = targetId; }
-  }, [targetId, before, messages.data, unread.length]);
+  }, [targetId, before, messages.data, targetedMessage.data]);
   useEffect(() => { if (targetId && messages.data?.length) void mutate({ data: { action: "seen", payload: { id: targetId } } }).then(() => qc.invalidateQueries({ queryKey: ["staff-chat-state"] })).catch(() => {}); }, [targetId, messages.data?.length, mutate, qc]);
   useEffect(() => { if (!recording || paused) return; const t = window.setInterval(() => setSeconds((v) => v + 1), 1000); return () => window.clearInterval(t); }, [recording, paused]);
   const togglePause = () => { const rec = recorder.current; if (!rec) return; if (rec.state === "recording") { rec.pause(); setPaused(true); } else if (rec.state === "paused") { rec.resume(); setPaused(false); } };
@@ -252,9 +260,12 @@ export function StaffChat({ targetId }: { targetId?: string }) {
       <div className="relative min-h-full flex flex-col justify-end">
       {before && <Button variant="ghost" size="sm" onClick={() => setBefore(undefined)}>آخر الرسائل</Button>}
       {(messages.data?.length ?? 0) === 50 && <Button variant="ghost" size="sm" onClick={() => { const first = messages.data?.[0]; if (first) setBefore({ date: first.created_at, id: first.id }); }}>رسائل أقدم</Button>}
-      {messagesPhase === "loading" ? <></> : messagesPhase === "retrying" ? <div className="py-4" role="status"><p className="text-muted-foreground">جاري إعادة الاتصال لتحميل الرسائل…</p><Button onClick={() => void messages.refetch()}>إعادة المحاولة</Button></div> : !messages.data?.length ? <p className="py-10 text-muted-foreground text-sm">مفيش رسائل هنا لسه</p> : messages.data.map((message: ChatMessage) => <Fragment key={message.id}>
+      {targetedMessage.isError && <div role="alert" className="space-y-2"><p className="text-destructive">تعذر فتح الرسالة المحددة</p><Button variant="outline" onClick={() => void targetedMessage.refetch()}>إعادة فتح الرسالة</Button></div>}
+      {!displayedMessages.length && messagesPhase === "loading" ? <></> : !displayedMessages.length && messagesPhase === "retrying" ? <div className="py-4" role="status"><p className="text-muted-foreground">جاري إعادة الاتصال لتحميل الرسائل…</p><Button onClick={() => void messages.refetch()}>إعادة المحاولة</Button></div> : !displayedMessages.length ? <p className="py-10 text-muted-foreground text-sm">مفيش رسائل هنا لسه</p> : displayedMessages.map((message: ChatMessage) => <Fragment key={message.id}>
         {message.id === unread[0]?.id && <div className="staff-chat-unread" role="status"><span>{unread.length === 1 ? "رسالة واحدة غير مقروءة" : `${unread.length} رسائل غير مقروءة`}</span></div>}
-        <StaffChatMessage message={message} state={state} act={act} />
+        <StaffChatMessage message={message} state={state} act={act} commentsOpen={activeComments?.parentId === message.id}
+          commentTargetId={activeComments?.parentId === message.id ? activeComments.commentId : undefined}
+          onCommentsOpenChange={(open) => setActiveComments(open ? { parentId: message.id, commentId: selectedChatComment(state, message.id) } : null)} />
       </Fragment>)}
       {pendingTexts.map((item) => <div key={item.id} className="flex justify-end py-1" role="status"><div className="staff-chat-bubble staff-chat-outgoing min-w-0 opacity-80"><p className="whitespace-pre-wrap break-words">{item.body}</p><span className="staff-chat-message-meta flex items-center gap-1 text-xs"><Loader2 className="size-3 animate-spin" />جاري الإرسال…</span></div></div>)}
       {pendingVoices.map((voice) => <div key={voice.id} className="flex justify-end py-1" role="status"><div className="staff-chat-bubble staff-chat-outgoing min-w-0 opacity-80"><StaffChatVoice src={voice.url} sender="أنا" seed={voice.id} /><span className="staff-chat-message-meta flex items-center gap-1 text-xs"><Loader2 className="size-3 animate-spin" />جاري الإرسال…</span></div></div>)}

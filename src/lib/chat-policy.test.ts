@@ -39,6 +39,7 @@ describe("review-only internal group SQL policy and atomic actions",()=>{
     await db.exec(readFileSync(new URL("../../supabase/manual/internal_group_any_file.sql",import.meta.url),"utf8"));
     await db.exec(readFileSync(new URL("../../supabase/manual/internal_group_comments.sql",import.meta.url),"utf8"));
     await db.exec(readFileSync(new URL("../../supabase/manual/internal_group_comment_attachments.sql",import.meta.url),"utf8"));
+    await db.exec(readFileSync(new URL("../../supabase/manual/internal_group_comment_targeting.sql",import.meta.url),"utf8"));
     await db.query("INSERT INTO user_roles VALUES($1,'admin',now())",[admin]);
   });
   afterAll(async()=>{await db.close();});
@@ -263,5 +264,105 @@ describe("review-only internal group SQL policy and atomic actions",()=>{
     expect(first).toHaveLength(51); const last=first[49]; if(!last) throw new Error("missing cursor");
     const second=(await as<{result:{id:string}[]}>(employee,"SELECT staff_chat_comments_read($1,$2,$3) result",[id,last.created_at,last.id]))[0]?.result ?? [];
     expect(second).toHaveLength(15); expect(new Set([...first.slice(0,50),...second].map(c=>c.id)).size).toBe(65);
+  });
+  const comment = async (user: string, parent: string, mentions: string[] = [], everyone = false, mandatory = false, required: string[] = []) => {
+    const result = (await as<{ result: { id: string } }>(user,"SELECT staff_chat_comment_send_v2($1,'comment','{}',$2::uuid[],$3,$4,$5::uuid[]) result",[parent,mentions,everyone,mandatory,required]))[0]?.result;
+    if (!result?.id) throw new Error("missing comment");
+    return result.id;
+  };
+  const commentStatus = async (user: string) => (await as<{ result: { pending: { id: string; comment_id?: string }[]; notifications: { comment_id?: string }[] } }>(user,"SELECT staff_chat_status_v2() result"))[0]!.result;
+  it("comment mentions notify only selected employees and never create mandatory receipts", async () => {
+    const parent=await send(); const id=await comment(employee,parent,[other]);
+    expect((await commentStatus(other)).notifications.map((notice)=>notice.comment_id)).toEqual([id]);
+    expect((await commentStatus(employee)).notifications).toEqual([]);
+    expect((await db.query("SELECT * FROM staff_chat_comment_receipts")).rows).toEqual([]);
+    expect((await as<{result:unknown[]}>(employee,"SELECT staff_chat_comments_read_v2($1) result",[parent]))[0]?.result).toHaveLength(1);
+  });
+  it("mandatory comments block only explicitly selected employees independent of everyone mentions", async () => {
+    const parent=await send(); const id=await comment(owner,parent,[],true,true,[employee,employee]);
+    expect((await db.query("SELECT user_id FROM staff_chat_comment_receipts WHERE comment_id=$1",[id])).rows).toEqual([{user_id:employee}]);
+    expect((await commentStatus(employee)).pending).toEqual([expect.objectContaining({id:parent,comment_id:id})]);
+    expect((await commentStatus(other)).pending).toEqual([]);
+    await comment(other,parent);
+    await expect(comment(employee,parent)).rejects.toThrow("قراءة");
+    await expect(as(employee,"SELECT staff_chat_comment_reserve('a.png','image/png',10)")).rejects.toThrow("قراءة");
+  });
+  it("each mandatory comment needs its own caller-owned durable acknowledgment; seen and parent ack do not count", async () => {
+    const parent=await send(); const a=await comment(owner,parent,[],false,true,[employee]), b=await comment(owner,parent,[],false,true,[employee]);
+    await mutate(employee,"ack",{id:parent});
+    await as(employee,"SELECT staff_chat_comment_ack($1,$2,false)",[parent,a]);
+    await as(other,"SELECT staff_chat_comment_ack($1,$2,true)",[parent,a]);
+    expect((await commentStatus(employee)).pending).toHaveLength(2);
+    await as(employee,"SELECT staff_chat_comment_ack($1,$2,true)",[parent,a]);
+    const stamp=(await db.query("SELECT read_at FROM staff_chat_comment_receipts WHERE comment_id=$1",[a])).rows;
+    await as(employee,"SELECT staff_chat_comment_ack($1,$2,true)",[parent,a]);
+    expect((await db.query("SELECT read_at FROM staff_chat_comment_receipts WHERE comment_id=$1",[a])).rows).toEqual(stamp);
+    expect((await commentStatus(employee)).pending.map((row)=>row.comment_id)).toEqual([b]);
+    await as(employee,"SELECT staff_chat_comment_ack($1,$2,true)",[parent,b]);
+    expect((await commentStatus(employee)).pending).toEqual([]);
+  });
+  it("comment targeting refuses customer/admin recipients and employee mandatory/everyone requests atomically", async () => {
+    const parent=await send();
+    await expect(comment(employee,parent,[],false,true,[other])).rejects.toThrow("للأدمن");
+    await expect(comment(employee,parent,[],true)).rejects.toThrow("للأدمن");
+    await expect(comment(owner,parent,[],false,true,[])).rejects.toThrow("اختار");
+    await expect(comment(owner,parent,[],false,false,[employee])).rejects.toThrow("إجباريًا");
+    for (const target of [customer,admin,owner]) {
+      await expect(comment(owner,parent,[target])).rejects.toThrow("غير صالح");
+      await expect(comment(owner,parent,[],false,true,[target])).rejects.toThrow("غير صالح");
+    }
+    await expect(comment(customer,parent)).rejects.toThrow("غير مصرح");
+    expect((await db.query("SELECT * FROM staff_chat_comments")).rows).toEqual([]);
+  });
+  it("mandatory comments reuse the work barrier without modifying shifts or background assignments", async () => {
+    await db.query("INSERT INTO work_shifts VALUES($1,$1,NULL)",[employee]);
+    const parent=await send(); const id=await comment(owner,parent,[],false,true,[employee]);
+    expect(await as(employee,"SELECT id FROM work_shifts")).toHaveLength(0);
+    await db.exec("SET ROLE service_role");
+    try { expect((await db.query("SELECT * FROM work_shifts")).rows).toHaveLength(1); } finally { await db.exec("RESET ROLE"); }
+    await as(employee,"SELECT staff_chat_comment_ack($1,$2,true)",[parent,id]);
+    expect(await as(employee,"SELECT id FROM work_shifts")).toHaveLength(1);
+  });
+  it("deleted parents release mandatory comment holds without deleting comment or receipt history", async () => {
+    const parent=await send(); const id=await comment(owner,parent,[],false,true,[employee]);
+    const before=(await db.query("SELECT * FROM staff_chat_comment_receipts")).rows;
+    await mutate(owner,"delete",{id:parent});
+    expect((await commentStatus(employee)).pending).toEqual([]);
+    expect((await db.query("SELECT * FROM staff_chat_comment_receipts")).rows).toEqual(before);
+    expect((await db.query("SELECT id FROM staff_chat_comments")).rows).toEqual([{id}]);
+    await expect(as(employee,"SELECT staff_chat_comment_ack($1,$2,true)",[parent,id])).rejects.toThrow("غير متاح");
+  });
+  it("target reads reach comments outside the first page while still checking the parent and cursor", async () => {
+    const parent=await send(),otherParent=await send();
+    await db.query("INSERT INTO staff_chat_comments(message_id,sender_id,sender_name,body,created_at) SELECT $1,$2,'Employee',n::text,'2026-12-16T12:00:00Z' FROM generate_series(1,65) n",[parent,employee]);
+    const id=await comment(owner,parent,[],false,true,[employee]);
+    const first=(await as<{result:unknown[]}>(employee,"SELECT staff_chat_comments_read_v2($1) result",[parent]))[0]?.result;
+    expect(first).toHaveLength(51);
+    expect((await as<{result:{id:string;requires_ack:boolean}[]}>(employee,"SELECT staff_chat_comments_read_v2($1,NULL,NULL,$2) result",[parent,id]))[0]?.result).toEqual([expect.objectContaining({id,requires_ack:true})]);
+    expect((await as<{result:unknown[]}>(employee,"SELECT staff_chat_comments_read_v2($1,NULL,NULL,$2) result",[otherParent,id]))[0]?.result).toEqual([]);
+    await expect(as(employee,"SELECT staff_chat_comment_ack($1,$2,true)",[otherParent,id])).rejects.toThrow("غير متاح");
+    await mutate(owner,"hide",{id:parent});
+    await expect(as(owner,"SELECT staff_chat_comments_read_v2($1) result",[parent])).rejects.toThrow("غير متاحة");
+    await expect(as(customer,"SELECT staff_chat_comments_read_v2($1) result",[parent])).rejects.toThrow("غير مصرح");
+  });
+  it("ordinary comments and historical main receipts stay unchanged; status reads perform no writes", async () => {
+    const parent=await send(owner,{mandatory:true,mandatoryMentions:[employee]});
+    const mainBefore=(await db.query("SELECT * FROM staff_chat_receipts")).rows;
+    await as(owner,"SELECT staff_chat_comment_send($1,'old comment','{}')",[parent]);
+    expect((await db.query("SELECT mandatory,mentions,mandatory_mentions FROM staff_chat_comments")).rows).toEqual([{mandatory:false,mentions:[],mandatory_mentions:[]}]);
+    const version=(await db.query("SELECT version FROM staff_chat_events")).rows;
+    for(let i=0;i<3;i++) await commentStatus(employee);
+    expect((await db.query("SELECT version FROM staff_chat_events")).rows).toEqual(version);
+    expect((await db.query("SELECT * FROM staff_chat_receipts")).rows).toEqual(mainBefore);
+    await expect(as(employee,"SELECT * FROM staff_chat_comment_receipts")).rejects.toThrow("permission denied");
+    await expect(as(employee,"INSERT INTO staff_chat_comment_notifications(comment_id,user_id) VALUES($1,$2)",[parent,employee])).rejects.toThrow("permission denied");
+  });
+  it("attachment-only mandatory comments preserve targeting and reject attachment reuse", async () => {
+    const parent=await send();
+    const file=(await as<{r:{id:string}}>(owner,"SELECT staff_chat_comment_reserve('photo.png','image/png',10) r"))[0]!.r.id;
+    await db.query("SELECT staff_chat_upload_ready($1,$2)",[file,owner]);
+    const id=(await as<{r:{id:string}}>(owner,"SELECT staff_chat_comment_send_v2($1,'',$2::uuid[],'{}',false,true,$3::uuid[]) r",[parent,[file],[employee]]))[0]!.r.id;
+    expect((await as<{r:unknown[]}>(employee,"SELECT staff_chat_comments_read_v2($1,NULL,NULL,$2) r",[parent,id]))[0]?.r).toEqual([expect.objectContaining({id,mandatory:true,requires_ack:true,attachments:[expect.objectContaining({id:file})]})]);
+    await expect(as(owner,"SELECT staff_chat_comment_send_v2($1,'',$2::uuid[],'{}',false,true,$3::uuid[])",[parent,[file],[employee]])).rejects.toThrow("مرفق غير صالح");
   });
 });

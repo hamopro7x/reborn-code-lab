@@ -1,0 +1,1 @@
+REVOKE ALL ON public.staff_chat_comment_receipts,public.staff_chat_comment_notifications FROM anon,authenticated;

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { FileText, Loader2, Plus, Send, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -9,11 +9,12 @@ const isMedia = (file: File) => /^(image|video)\//.test(file.type);
 const sizeLabel = (bytes: number) => bytes >= 1048576 ? `${Math.round(bytes / 1048576)} ميجا بايت` : `${Math.max(1, Math.round(bytes / 1024))} كيلو بايت`;
 const extLabel = (name: string) => (name.includes(".") ? name.split(".").pop() ?? "" : "ملف").toUpperCase();
 type MediaItem = { file: File; url: string; attachment?: ChatAttachment };
-export function StaffChatMediaPreview({ selected, caption, onCaption, onClose, onAdd, onUpload, onSend, maxFiles = 10 }: {
+export function StaffChatMediaPreview({ selected, caption, onCaption, onClose, onAdd, onUpload, onSend, maxFiles = 10, sendOptions }: {
   selected: File[]; caption: string; onCaption: (value: string) => void; onClose: () => void;
   onAdd: () => void; onUpload: (file: File) => Promise<ChatAttachment>;
   onSend: (attachments: ChatAttachment[], caption: string) => Promise<boolean>;
   maxFiles?: number;
+  sendOptions?: (busy: boolean) => ReactNode;
 }) {
   const [items, setItems] = useState<MediaItem[]>([]);
   const [current, setCurrent] = useState(0);
@@ -69,6 +70,7 @@ export function StaffChatMediaPreview({ selected, caption, onCaption, onClose, o
       </div>
       <footer className="shrink-0 space-y-3 border-t border-border bg-card px-4 py-3">
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        {sendOptions && <div className="staff-chat staff-chat-comment-options-scope">{sendOptions(busy)}</div>}
         <Textarea value={caption} onChange={(e) => onCaption(e.target.value)} disabled={busy} maxLength={10000} aria-label="تعليق على الصورة أو الفيديو" placeholder="اكتب تعليقًا…" className="mx-auto min-h-10 max-w-2xl resize-none" rows={1} />
         <div className="flex min-w-0 items-center gap-3">
           <div className="flex min-w-0 flex-1 items-center justify-center gap-2 overflow-x-auto">

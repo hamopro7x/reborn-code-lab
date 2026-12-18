@@ -2214,11 +2214,74 @@ export type Database = {
           },
         ]
       }
+      staff_chat_comment_notifications: {
+        Row: {
+          comment_id: string
+          created_at: string
+          seen_at: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          comment_id: string
+          created_at?: string
+          seen_at?: string | null
+          user_id: string
+        }
+        Update: {
+          comment_id?: string
+          created_at?: string
+          seen_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "staff_chat_comment_notifications_comment_id_fkey"
+            columns: ["comment_id"]
+            isOneToOne: false
+            referencedRelation: "staff_chat_comments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      staff_chat_comment_receipts: {
+        Row: {
+          comment_id: string
+          created_at: string
+          read_at: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          comment_id: string
+          created_at?: string
+          read_at?: string | null
+          user_id: string
+        }
+        Update: {
+          comment_id?: string
+          created_at?: string
+          read_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "staff_chat_comment_receipts_comment_id_fkey"
+            columns: ["comment_id"]
+            isOneToOne: false
+            referencedRelation: "staff_chat_comments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       staff_chat_comments: {
         Row: {
           body: string
           created_at: string
           id: string
+          mandatory: boolean
+          mandatory_mentions: string[]
+          mentions: string[]
           message_id: string
           sender_id: string
           sender_name: string
@@ -2229,6 +2292,9 @@ export type Database = {
           body: string
           created_at?: string
           id?: string
+          mandatory?: boolean
+          mandatory_mentions?: string[]
+          mentions?: string[]
           message_id: string
           sender_id: string
           sender_name: string
@@ -2238,6 +2304,9 @@ export type Database = {
           body?: string
           created_at?: string
           id?: string
+          mandatory?: boolean
+          mandatory_mentions?: string[]
+          mentions?: string[]
           message_id?: string
           sender_id?: string
           sender_name?: string
@@ -3374,6 +3443,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      staff_chat_comment_ack: {
+        Args: { p_ack?: boolean; p_comment: string; p_message: string }
+        Returns: Json
+      }
       staff_chat_comment_reserve: {
         Args: { p_mime: string; p_name: string; p_size: number }
         Returns: Json
@@ -3382,8 +3455,29 @@ export type Database = {
         Args: { p_attachments: string[]; p_body: string; p_message: string }
         Returns: Json
       }
+      staff_chat_comment_send_v2: {
+        Args: {
+          p_attachments: string[]
+          p_body: string
+          p_everyone?: boolean
+          p_mandatory?: boolean
+          p_mandatory_mentions?: string[]
+          p_mentions?: string[]
+          p_message: string
+        }
+        Returns: Json
+      }
       staff_chat_comments_read: {
         Args: { p_after?: string; p_after_id?: string; p_message: string }
+        Returns: Json
+      }
+      staff_chat_comments_read_v2: {
+        Args: {
+          p_after?: string
+          p_after_id?: string
+          p_id?: string
+          p_message: string
+        }
         Returns: Json
       }
       staff_chat_mutate: {
@@ -3395,6 +3489,7 @@ export type Database = {
         Returns: Json
       }
       staff_chat_status: { Args: Record<PropertyKey, never>; Returns: Json }
+      staff_chat_status_v2: { Args: Record<PropertyKey, never>; Returns: Json }
       staff_chat_upload_ready: {
         Args: { p_id: string; p_user: string }
         Returns: undefined

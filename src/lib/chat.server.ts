@@ -1,5 +1,6 @@
 import { CHAT_BUCKET, validateChatFile } from "./chat-rules";
 import type { ChatMessage, ChatState } from "./chat-rules";
+import { readChatStatus } from "./chat-status.server";
 
 export async function chatRole(db: any, userId: string) {
   const { data, error } = await db.from("user_roles").select("role").eq("user_id", userId);
@@ -39,7 +40,7 @@ export async function chatState(db: any, userId: string): Promise<ChatState> {
   const role = await chatRole(db, userId);
   const inactive: ChatState = { enabled: false, userId, role: role ?? "customer", owner: false, open: false, members: [], pending: [], notifications: [] };
   if (!role) return inactive;
-  const { data, error } = await db.rpc("staff_chat_status");
+  const { data, error } = await readChatStatus(db);
   // Additive, review-only rollout: old schema means no group. Any other error fails closed, not an empty unread list.
   if (error?.code === "PGRST202" || error?.code === "42883") return inactive;
   if (error || !data) throw new Error("تعذر التحقق من الرسائل الإجبارية؛ حاول مرة أخرى");
@@ -52,6 +53,7 @@ export async function chatState(db: any, userId: string): Promise<ChatState> {
   }
   const hydrated: ChatMessage[] = [];
   for (const pending of state.pending) {
+    if (pending.comment_id) { hydrated.push(pending); continue; }
     const rows = await chatRpc(db, "staff_chat_read", { p_id: pending.id });
     if (!rows[0]) throw new Error("تعذر فتح الرسالة الإجبارية");
     hydrated.push(rows[0]);

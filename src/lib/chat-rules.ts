@@ -68,11 +68,13 @@ export type ChatMessage = {
   mentions: string[]; mandatory_mentions?: string[] | null; poll: { question: string; options: string[]; multiple: boolean } | null;
   votes: { user_id: string; name: string; choices: number[]; voted_at: string }[];
   has_employee_comment?: boolean;
+  comment_id?: string;
 };
 export type ChatState = {
   enabled: boolean; userId: string; role: string; owner: boolean; open: boolean;
-  members: ChatMember[]; pending: ChatMessage[]; notifications: { message_id: string; body: string }[];
+  members: ChatMember[]; pending: ChatMessage[]; notifications: { message_id: string; comment_id?: string; body: string }[];
   targetedMandatory?: boolean;
+  commentTargeting?: boolean;
   incoming?: { id: string; created_at: string } | null;
 };
 
@@ -81,5 +83,5 @@ export function canOpenChatSettings(state: Pick<ChatState, "role" | "owner">) {
 }
 
 export function canAcknowledgeChatMessage(message: ChatMessage, state: ChatState) {
-  return state.role === "employee" && !message.deleted_at && state.pending.some((pending) => pending.id === message.id);
+  return state.role === "employee" && !message.deleted_at && state.pending.some((pending) => pending.id === message.id && !pending.comment_id);
 }

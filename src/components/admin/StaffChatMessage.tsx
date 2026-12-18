@@ -15,8 +15,9 @@ import { canAcknowledgeChatMessage, canEditChatMessage, chatLinks, mentionsAllCh
 import { chatImageAttachments, viewerIndex } from "@/lib/chat-viewer";
 
 export type ChatAction = (action: "edit" | "delete" | "hide" | "vote" | "ack" | "seen" | "state" | "send", payload: Record<string, unknown>) => Promise<void>;
-export function StaffChatMessage({ message, state, act, forced = false }: {
+export function StaffChatMessage({ message, state, act, forced = false, commentsOpen, commentTargetId, onCommentsOpenChange }: {
   message: ChatMessage; state: ChatState; act: ChatAction; forced?: boolean;
+  commentsOpen?: boolean; commentTargetId?: string; onCommentsOpenChange?: (open: boolean) => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [body, setBody] = useState(message.body);
@@ -118,7 +119,7 @@ export function StaffChatMessage({ message, state, act, forced = false }: {
         </DialogContent>
       </Dialog>
     </>}
-    {!forced && !message.deleted_at && <StaffChatComments message={message} state={state} />}
+    {!forced && !message.deleted_at && <StaffChatComments message={message} state={state} open={commentsOpen} targetId={commentTargetId} onOpenChange={onCommentsOpenChange} />}
     <span className={forced ? "mt-1 flex justify-end text-muted-foreground text-xs" : "staff-chat-message-meta text-muted-foreground"} dir="ltr">
       {!forced && !message.deleted_at && message.has_employee_comment && <span className="staff-chat-comment-dot" role="img" aria-label="يوجد تعليق من موظف" />}
       <time className="min-w-0 whitespace-normal" dir="ltr" dateTime={message.created_at} title={formatChatTimestamp(message.created_at)}>{formatChatTimestamp(message.created_at)}</time>

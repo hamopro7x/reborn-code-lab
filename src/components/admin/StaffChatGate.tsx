@@ -48,7 +48,7 @@ export function StaffChatGate() {
         if (refreshTimer !== undefined) return;
         refreshTimer = setTimeout(() => {
           refreshTimer = undefined;
-          const keys = [["staff-chat-state"], ["staff-chat-messages"]] as const;
+          const keys = [["staff-chat-state"], ["staff-chat-messages"], ["staff-chat-comments"]] as const;
           // A poll already in flight may predate this event; refresh once more after it settles.
           const inFlight = keys.some((queryKey) => qc.isFetching({ queryKey }) > 0);
           void refreshQueries(qc, keys).then(() => { if (inFlight) return refreshQueries(qc, keys); });
@@ -142,6 +142,6 @@ export function StaffChatGate() {
   if (!state?.enabled || !state.notifications.length) return null;
   return createPortal(<aside className="admin-theme fixed bottom-4 start-4 z-50 max-w-[calc(100vw-2rem)] w-80 bg-popover text-popover-foreground border border-border rounded-md p-3" dir="rtl" aria-label="إشعارات المنشن">
     <h2 className="font-semibold text-sm flex gap-2 items-center"><Bell className="size-4 text-primary" />منشن في جروب MG Pro</h2>
-    {state.notifications.slice(0, 3).map((notification) => <Link key={notification.message_id} to="/admin" search={{ panel: "chat", message: notification.message_id }} className="block py-2 mt-1 text-sm text-primary underline break-words">{notification.body || "فتح الرسالة الأصلية"}</Link>)}
+    {state.notifications.slice(0, 3).map((notification) => <Link key={notification.comment_id ?? notification.message_id} to="/admin" search={{ panel: "chat", message: notification.message_id }} className="block py-2 mt-1 text-sm text-primary underline break-words">{notification.body || "فتح الرسالة الأصلية"}</Link>)}
   </aside>, document.body);
 }

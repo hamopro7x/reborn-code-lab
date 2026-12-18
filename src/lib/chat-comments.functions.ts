@@ -3,23 +3,47 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { chatRpc, chatUpload, commentAttachmentUrls } from "./chat.server";
 import type { ChatAttachment } from "./chat-rules";
+import { commentSendSchema, type ChatComment } from "./chat-comment-rules";
 
-export type ChatComment = { id: string; message_id: string; sender_id: string; sender_name: string; body: string; created_at: string; attachments?: ChatAttachment[] };
+export type { ChatComment } from "./chat-comment-rules";
 export const getChatComments = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
-  .inputValidator((input) => z.object({ messageId: z.string().uuid(), after: z.object({ date: z.string().datetime({ offset: true }), id: z.string().uuid() }).optional() }).parse(input))
+  .inputValidator((input) => z.object({ messageId: z.string().uuid(), id: z.string().uuid().optional(), after: z.object({ date: z.string().datetime({ offset: true }), id: z.string().uuid() }).optional() }).parse(input))
   .handler(async ({ context, data }) => {
-    const { data: rows, error } = await context.supabase.rpc("staff_chat_comments_read" as never, {
-      p_message: data.messageId, p_after: data.after?.date ?? null, p_after_id: data.after?.id ?? null,
+    const args = { p_message: data.messageId, p_after: data.after?.date ?? null, p_after_id: data.after?.id ?? null };
+    let result = await context.supabase.rpc("staff_chat_comments_read_v2" as never, {
+      ...args, p_id: data.id ?? null,
     } as never);
+    if ((result.error?.code === "PGRST202" || result.error?.code === "42883") && !data.id) {
+      result = await context.supabase.rpc("staff_chat_comments_read" as never, args as never);
+    }
+    const { data: rows, error } = result;
     if (error) throw new Error("تعذر تحميل التعليقات؛ حاول مرة أخرى");
     const comments = await commentAttachmentUrls((rows as unknown as ChatComment[]).slice(0, 50));
     return { rows: comments, hasMore: (rows as unknown as ChatComment[]).length > 50 };
   });
 
 export const sendChatComment = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
-  .inputValidator((input) => z.object({ messageId: z.string().uuid(), body: z.string().trim().max(2000), attachments: z.array(z.string().uuid()).max(10).default([]) })
-    .refine((value) => value.body.length > 0 || value.attachments.length > 0, "اكتب تعليق أو أرفق ملف").parse(input))
-  .handler(({ context, data }) => chatRpc(context.supabase, "staff_chat_comment_send", { p_message: data.messageId, p_body: data.body, p_attachments: data.attachments }));
+  .inputValidator((input) => commentSendSchema.parse(input))
+  .handler(async ({ context, data }) => {
+    const args = { p_message: data.messageId, p_body: data.body, p_attachments: data.attachments };
+    const result = await context.supabase.rpc("staff_chat_comment_send_v2" as never, {
+      ...args, p_mentions: data.mentions, p_everyone: data.everyone, p_mandatory: data.mandatory, p_mandatory_mentions: data.mandatoryMentions,
+    } as never);
+    if (result.error?.code === "PGRST202" || result.error?.code === "42883") {
+      if (data.mandatory || data.everyone || data.mentions.length || data.mandatoryMentions.length) throw new Error("تحديث إعدادات التعليقات غير متاح؛ التعليق لم يُرسل");
+      return chatRpc(context.supabase, "staff_chat_comment_send", args);
+    }
+    if (result.error) throw new Error(result.error.message ?? "تعذر إرسال التعليق");
+    return result.data;
+  });
+
+export const acknowledgeChatComment = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ messageId: z.string().uuid(), id: z.string().uuid() }).parse(input))
+  .handler(({ context, data }) => chatRpc(context.supabase, "staff_chat_comment_ack", { p_message: data.messageId, p_comment: data.id, p_ack: true }));
+
+export const markChatCommentSeen = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ messageId: z.string().uuid(), id: z.string().uuid() }).parse(input))
+  .handler(({ context, data }) => chatRpc(context.supabase, "staff_chat_comment_ack", { p_message: data.messageId, p_comment: data.id, p_ack: false }));
 
 export const uploadChatCommentFile = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((input) => {

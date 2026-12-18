@@ -6,6 +6,13 @@ it("allows reading and acknowledging chat without opening other employee interfa
   expect(chatGateExempt("src/lib/work.functions.ts", "getMyShiftTxns")).toBe(false);
   expect(chatGateExempt("src/lib/mail.functions.ts", "listMailAccounts")).toBe(false);
 });
+it("allows comment reads and acknowledgments during mandatory reading, but never exempts sends or uploads", () => {
+  expect(chatGateExempt("src/lib/chat-comments.functions.ts", "getChatComments")).toBe(true);
+  expect(chatGateExempt("src/lib/chat-comments.functions.ts", "acknowledgeChatComment")).toBe(true);
+  expect(chatGateExempt("src/lib/chat-comments.functions.ts", "markChatCommentSeen")).toBe(true);
+  expect(chatGateExempt("src/lib/chat-comments.functions.ts", "sendChatComment")).toBe(false);
+  expect(chatGateExempt("src/lib/chat-comments.functions.ts", "uploadChatCommentFile")).toBe(false);
+});
 it("keeps device authorization reachable during mandatory reading without opening course data", () => {
   expect(chatGateExempt("src/lib/courses.functions.ts", "checkDevice")).toBe(true);
   expect(chatGateExempt("src\\lib\\courses.functions.ts", "checkDevice")).toBe(true);
