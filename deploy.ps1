@@ -72,16 +72,21 @@ if (Test-Path .env) {
 
 # بعض أجهزة ويندوز (Smart App Control / Application Control) تمنع تشغيل flyctl.exe.
 # في هذه الحالة ننشر عبر GitHub Actions بدل تشغيل Fly من الجهاز.
-$flyUsable = $true
-try {
-    & $Fly version *> $null
-    if ($LASTEXITCODE -ne 0) { $flyUsable = $false }
-} catch {
-    $flyUsable = $false
+# امنع flyctl من تحديث نفسه أثناء النشر: النسخة الجديدة قد يحجبها ويندوز في منتصف العملية.
+$env:FLY_NO_UPDATE_CHECK = "1"
+function Test-FlyUsable {
+    try {
+        & $Fly version *> $null
+        return ($LASTEXITCODE -eq 0)
+    } catch {
+        return $false
+    }
 }
+$flyUsable = Test-FlyUsable
 
 $maxAttempts = 24
 if ($flyUsable) {
+  try {
     Write-Host "Setting the new database connection on Fly..." -ForegroundColor Cyan
     $secretArgs = @(
         'SUPABASE_URL=https://kcdsdaytrnzoiharmyxo.supabase.co',
@@ -119,7 +124,14 @@ if ($flyUsable) {
     Write-Host "Waiting for the new Fly release to become healthy..." -ForegroundColor Cyan
     & $Fly status -a m-hamo
     Assert-LastCommandSucceeded "fly status"
-} else {
+  } catch {
+    # flyctl قد يحدّث نفسه أثناء النشر ثم يحجب ويندوز النسخة الجديدة. لو لم يعد
+    # يعمل، أكمل النشر عبر GitHub بدل التوقف؛ أي عطل آخر يوقف النشر كما كان.
+    if (Test-FlyUsable) { throw }
+    $flyUsable = $false
+  }
+}
+if (-not $flyUsable) {
     Write-Warning "Windows blocked flyctl on this computer. Deploying through GitHub instead..."
     if (-not (git config user.email)) { git config user.email "hamopro7x@users.noreply.github.com" }
     if (-not (git config user.name)) { git config user.name "hamopro7x" }
