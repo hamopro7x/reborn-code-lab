@@ -1,3 +1,4 @@
+import { epochMs } from "./epoch-ms";
 import { SETTLEMENT_COPY_SIDES, SETTLEMENT_COPY_FILTER, isLatePurchasePosting, storedLatePurchasePosting } from "./bybit-settlement";
 import { createHmac } from "crypto";
 import { normalizeBybitError, type BybitError } from "./bybit-errors";
@@ -1691,7 +1692,8 @@ export async function fetchInternal(accountId?: string): Promise<{ deposits: Ass
           amount: num(d.amount),
           fee: 0,
           status: String(d.status) === "2" ? "ناجحة" : "فاشلة",
-          time: Number(d.createdTime ?? 0),
+          // Bybit reports internal deposits in seconds; every other record is in milliseconds.
+          time: epochMs(d.createdTime),
           address: String(d.address ?? d.fromAddress ?? ""),
           direction: "in" as const,
         }))

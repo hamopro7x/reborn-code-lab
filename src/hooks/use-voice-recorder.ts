@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { CHAT_MAX_BYTES } from "@/lib/chat-rules";
+import { micErrorMessage } from "@/lib/mic-error";
 
 /** Microphone recording for a chat input: start, pause, cancel, or stop and hand the file to `onDone`. */
 export function useVoiceRecorder(onDone: (file: File) => void, onError: (message: string) => void) {
@@ -41,7 +42,7 @@ export function useVoiceRecorder(onDone: (file: File) => void, onError: (message
         if (active.current && !discard.current) done.current(new File(chunks, `تسجيل-${Date.now()}.${extension}`, { type: mime }));
       };
       discard.current = false; setSeconds(0); setPaused(false); rec.start(1000); setRecording(true);
-    } catch (error) { acquired?.getTracks().forEach((track) => track.stop()); onError(error instanceof Error ? error.message : "تعذر تشغيل الميكروفون"); }
+    } catch (error) { acquired?.getTracks().forEach((track) => track.stop()); onError(micErrorMessage(error)); }
   };
   const stop = (keep: boolean) => { discard.current = !keep; const rec = recorder.current; if (rec && rec.state !== "inactive") rec.stop(); else { setRecording(false); setPaused(false); } };
   const togglePause = () => { const rec = recorder.current; if (!rec) return; if (rec.state === "recording") { rec.pause(); setPaused(true); } else if (rec.state === "paused") { rec.resume(); setPaused(false); } };

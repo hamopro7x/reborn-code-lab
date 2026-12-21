@@ -1,3 +1,4 @@
+import { micErrorMessage } from "@/lib/mic-error";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -186,7 +187,7 @@ export function StaffChat({ targetId }: { targetId?: string }) {
           else void upload([file]);
         } };
       discard.current = false; sendOnStop.current = false; setSeconds(0); setPaused(false); rec.start(1000); setRecording(true);
-    } catch (error) { toast.error(error instanceof Error ? error.message : "تعذر تشغيل الميكروفون"); }
+    } catch (error) { toast.error(micErrorMessage(error)); }
   };
   const send = async (attachments = files, body = text) => {
     if (mandatory && !mandatoryMentions.length) { toast.error("اختار الموظفين المطلوب منهم القراءة الإجبارية"); return false; }
