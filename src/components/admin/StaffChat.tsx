@@ -17,6 +17,7 @@ import { livePoll } from "@/lib/live-poll";
 import { chatReadPhase, chatRetryDelay } from "@/lib/chat-query";
 import { parseChatReadCursor, unreadChatMessages, type ChatReadCursor } from "@/lib/chat-unread";
 import { sendChatRecording } from "@/lib/chat-recording";
+import { StaffChatRecWave } from "@/components/admin/StaffChatRecWave";
 import { allChatEmployeeIds, canOpenChatSettings, CHAT_MAX_BYTES, type ChatAttachment, type ChatMessage } from "@/lib/chat-rules";
 import { StaffChatMessage, type ChatAction } from "./StaffChatMessage";
 import { StaffChatMediaPreview } from "./StaffChatMediaPreview";
@@ -279,7 +280,7 @@ export function StaffChat({ targetId }: { targetId?: string }) {
         {recording ? <div className="staff-chat-inputbar staff-chat-recordbar flex items-center gap-2 px-2 py-1.5" aria-live="polite">
           <span className={`staff-chat-rec-dot ${paused ? "is-paused" : ""}`} aria-hidden="true" />
           <span className="tabular-nums text-sm" dir="ltr">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}</span>
-          <span className={`staff-chat-rec-wave flex-1 ${paused ? "is-paused" : ""}`} aria-hidden="true" />
+          <StaffChatRecWave source={() => stream.current} paused={paused} />
           <Button size="icon" variant="ghost" className="shrink-0 rounded-full" title="حذف التسجيل" aria-label="حذف التسجيل" onClick={cancelRecording}><Trash2 className="size-5" /></Button>
           <Button size="icon" variant="ghost" className="shrink-0 rounded-full text-destructive" title={paused ? "استكمال" : "إيقاف مؤقت"} aria-label={paused ? "استكمال التسجيل" : "إيقاف التسجيل مؤقتًا"} onClick={togglePause}>{paused ? <Play className="size-5" /> : <Pause className="size-5" />}</Button>
           <Button size="icon" className="staff-chat-send shrink-0 rounded-full" title="إرسال التسجيل" aria-label="إرسال التسجيل" disabled={busy} onClick={() => void record()}><Send className="size-4" /></Button>

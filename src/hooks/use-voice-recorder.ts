@@ -46,5 +46,5 @@ export function useVoiceRecorder(onDone: (file: File) => void, onError: (message
   };
   const stop = (keep: boolean) => { discard.current = !keep; const rec = recorder.current; if (rec && rec.state !== "inactive") rec.stop(); else { setRecording(false); setPaused(false); } };
   const togglePause = () => { const rec = recorder.current; if (!rec) return; if (rec.state === "recording") { rec.pause(); setPaused(true); } else if (rec.state === "paused") { rec.resume(); setPaused(false); } };
-  return { recording, paused, seconds, start, send: () => stop(true), cancel: () => stop(false), togglePause };
+  return { recording, paused, seconds, getStream: () => stream.current, start, send: () => stop(true), cancel: () => stop(false), togglePause };
 }

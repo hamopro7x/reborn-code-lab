@@ -16,6 +16,7 @@ import { chatImageAttachments, viewerIndex } from "@/lib/chat-viewer";
 import { formatChatTimestamp } from "@/lib/format";
 import { livePoll } from "@/lib/live-poll";
 import { useVoiceRecorder } from "@/hooks/use-voice-recorder";
+import { StaffChatRecWave } from "@/components/admin/StaffChatRecWave";
 import { StaffChatImageViewer } from "./StaffChatImageViewer";
 import { StaffChatMediaPreview } from "./StaffChatMediaPreview";
 import { StaffChatVoice } from "./StaffChatVoice";
@@ -174,7 +175,7 @@ function CommentsWindow({ message, state, targetId: selectedTarget }: { message:
       : voice.recording ? <div className="staff-chat-inputbar staff-chat-recordbar flex items-center gap-2 px-2 py-1.5" aria-live="polite">
         <span className={`staff-chat-rec-dot ${voice.paused ? "is-paused" : ""}`} aria-hidden="true" />
         <span className="tabular-nums text-sm" dir="ltr">{Math.floor(voice.seconds / 60)}:{String(voice.seconds % 60).padStart(2, "0")}</span>
-        <span className={`staff-chat-rec-wave flex-1 ${voice.paused ? "is-paused" : ""}`} aria-hidden="true" />
+        <StaffChatRecWave source={voice.getStream} paused={voice.paused} />
         <StaffChatCommentOptionsMenu state={state} value={targets} onChange={setTargets} disabled={busy} compact />
         <Button type="button" size="icon" variant="ghost" className="shrink-0 rounded-full" title="حذف التسجيل" aria-label="حذف التسجيل" onClick={voice.cancel}><Trash2 className="size-5" /></Button>
         <Button type="button" size="icon" variant="ghost" className="shrink-0 rounded-full text-destructive" title={voice.paused ? "استكمال" : "إيقاف مؤقت"} aria-label={voice.paused ? "استكمال التسجيل" : "إيقاف التسجيل مؤقتًا"} onClick={voice.togglePause}>{voice.paused ? <Play className="size-5" /> : <Pause className="size-5" />}</Button>
