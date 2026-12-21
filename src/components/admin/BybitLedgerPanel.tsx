@@ -257,17 +257,8 @@ export function BrandBadge({ brand }: { brand: string }) {
     );
   }
 
-  // A card that is not registered on its account has no known brand: never guess Visa.
-  if (!b) {
-    return (
-      <span className="rounded-md bg-muted-foreground/40 px-2 py-1 text-[8px] font-black tracking-wider text-white" title="الكارت غير مسجّل في الحساب">
-        غير مسجّل
-      </span>
-    );
-  }
-
   const label =
-    b.includes("visa")
+    b.includes("visa") || !b
       ? "VISA"
       : b.includes("amex") || b.includes("express")
         ? "AMEX"
