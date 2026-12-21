@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useState, useRef } from "react";
+import { cardBrandMap } from "@/lib/card-brand-map";
 import { useUiState } from "@/lib/ui-state";
 import { useLedgerAutoSync } from "@/lib/use-ledger-sync";
 import { usePersistentState } from "@/lib/persistent-state";
@@ -1772,12 +1773,11 @@ function CardTable({ accountId }: { accountId?: string }) {
     queryKey: ["bybit-cards", accountId],
     queryFn: () => cardsFn({ data: { accountId } }),
   });
-  const brandByPan4: Record<string, string> = {};
-  for (const c of ((cards.data as any)?.cards ?? []) as any[]) {
-    const pan4 = String(c?.pan4 ?? "").trim();
-    if (!pan4) continue;
-    brandByPan4[pan4] = detectBrand(String(c?.fullNumber ?? "")) || String(c?.brand ?? "Visa");
-  }
+  const brandByPan4 = cardBrandMap((((cards.data as any)?.cards ?? []) as any[]).map((c) => ({
+    pan4: c?.pan4,
+    fullNumber: c?.fullNumber,
+    brand: detectBrand(String(c?.fullNumber ?? "")) || String(c?.brand ?? "Visa"),
+  })));
   return <CardTableInner brandByPan4={brandByPan4} accountId={accountId} />;
 }
 

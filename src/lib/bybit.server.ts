@@ -1,4 +1,5 @@
 import { epochMs } from "./epoch-ms";
+import { cardBrandMap } from "./card-brand-map";
 import { SETTLEMENT_COPY_SIDES, SETTLEMENT_COPY_FILTER, isLatePurchasePosting, storedLatePurchasePosting } from "./bybit-settlement";
 import { createHmac } from "crypto";
 import { normalizeBybitError, type BybitError } from "./bybit-errors";
@@ -2617,14 +2618,11 @@ export async function cardBrandsByPan(): Promise<Record<string, string>> {
   const { data } = await (supabaseAdmin as any)
     .from("bybit_cards")
     .select("pan4,brand,full_number");
-  const out: Record<string, string> = {};
-  for (const c of (data ?? []) as any[]) {
-    const pan4 = String(c.pan4 ?? "").trim();
-    if (!pan4) continue;
-    const brand = brandFromNumber(String(c.full_number ?? "")) ?? String(c.brand ?? "").trim();
-    if (brand) out[pan4] = brand;
-  }
-  return out;
+  return cardBrandMap(((data ?? []) as any[]).map((c) => ({
+    pan4: c.pan4,
+    fullNumber: c.full_number,
+    brand: brandFromNumber(String(c.full_number ?? "")) ?? String(c.brand ?? "").trim(),
+  })));
 }
 
 export function clearBybitSpendCache() { spendCache.clear(); }
