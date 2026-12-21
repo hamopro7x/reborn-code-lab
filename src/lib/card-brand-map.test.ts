@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardBrandMap } from "./card-brand-map";
+import { cardBrandMap, cardLast4 } from "./card-brand-map";
 
 describe("cardBrandMap", () => {
   it("uses the saved card for transactions carrying the last 4 digits of its saved number", () => {
@@ -13,5 +13,9 @@ describe("cardBrandMap", () => {
   });
   it("leaves cards that were never saved without a brand", () => {
     expect(cardBrandMap([{ pan4: "9184", fullNumber: "", brand: "MasterCard" }])["0006"]).toBeUndefined();
+  });
+  it("saves the last 4 digits of the full number even when an older value is sent", () => {
+    expect(cardLast4("5412 7500 0000 4041", "3160")).toBe("4041");
+    expect(cardLast4("", "3160")).toBe("3160");
   });
 });

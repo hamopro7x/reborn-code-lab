@@ -18,3 +18,9 @@ export function cardBrandMap(
   }
   return out;
 }
+
+/** The last 4 digits a card's transactions carry: from the saved full number when there is one, else the stored value. */
+export function cardLast4(fullNumber: unknown, stored: unknown): string {
+  const digits = String(fullNumber ?? "").replace(/\D/g, "");
+  return digits.length >= 12 ? digits.slice(-4) : String(stored ?? "").trim();
+}

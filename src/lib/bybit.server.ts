@@ -1,5 +1,5 @@
 import { epochMs } from "./epoch-ms";
-import { cardBrandMap } from "./card-brand-map";
+import { cardBrandMap, cardLast4 } from "./card-brand-map";
 import { SETTLEMENT_COPY_SIDES, SETTLEMENT_COPY_FILTER, isLatePurchasePosting, storedLatePurchasePosting } from "./bybit-settlement";
 import { createHmac } from "crypto";
 import { normalizeBybitError, type BybitError } from "./bybit-errors";
@@ -1782,7 +1782,7 @@ export async function fetchCards(accountId?: string): Promise<BybitCard[]> {
   }
 
   const result: BybitCard[] = stored.map((s) => {
-    const pan4 = String(s.pan4 ?? "").trim();
+    const pan4 = cardLast4(s.full_number, s.pan4);
     const derived = perCard.get(pan4);
     const fromNumber = brandFromNumber(String(s.full_number ?? ""));
     return {
@@ -1821,7 +1821,7 @@ export async function createCard(input: {
 }) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { error } = await (supabaseAdmin as any).from("bybit_cards").insert({
-    pan4: input.pan4,
+    pan4: cardLast4(input.fullNumber, input.pan4),
     brand: input.brand,
     currency: input.currency,
     status: input.status,
@@ -1856,7 +1856,7 @@ export async function updateCard(input: {
   const { error } = await (supabaseAdmin as any)
     .from("bybit_cards")
     .update({
-      pan4: input.pan4,
+      pan4: cardLast4(input.fullNumber, input.pan4),
       brand: input.brand,
       currency: input.currency,
       status: input.status,
