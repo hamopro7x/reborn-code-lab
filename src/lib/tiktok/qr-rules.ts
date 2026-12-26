@@ -7,16 +7,36 @@ export function withClientTicket(scanUrl: string, ticket: string): string {
   return scanUrl + (scanUrl.includes("?") ? "&" : "?") + "client_ticket=" + value;
 }
 
-/** Read the authorization code TikTok appends to the confirmed redirect_uri. */
-export function parseQrRedirect(redirectUri: string): { code: string; redirectBase: string | null } | null {
-  const raw = String(redirectUri ?? "");
-  const match = /[?&]code=([^&#]+)/.exec(raw);
+function fromUrl(raw: string): { code: string; redirectBase: string | null } | null {
+  const match = /[?&#]code=([^&#]+)/.exec(raw);
   if (!match?.[1]) return null;
   let code = match[1];
   try { code = decodeURIComponent(code); } catch { /* keep raw */ }
   if (!code || code.length > 2000) return null;
   const base = raw.split(/[?#]/)[0] ?? "";
   return { code, redirectBase: /^https:\/\/[^\s]+$/.test(base) ? base : null };
+}
+
+/**
+ * Read the authorization code from a confirmed check_qrcode reply. TikTok documents
+ * it both as a `redirect_uri` with `?code=` and as a `code` field, and the URL may
+ * arrive percent-encoded, so every shape is accepted.
+ */
+export function parseQrRedirect(reply: { redirect_uri?: unknown; code?: unknown } | string): { code: string; redirectBase: string | null } | null {
+  const fields = typeof reply === "string" ? [reply] : [reply?.redirect_uri, reply?.code];
+  for (const field of fields) {
+    if (typeof field !== "string" || !field) continue;
+    const direct = fromUrl(field);
+    if (direct) return direct;
+    try { const decoded = fromUrl(decodeURIComponent(field)); if (decoded) return decoded; } catch { /* not encoded */ }
+  }
+  const bare = typeof reply === "string" ? "" : reply?.code;
+  if (typeof bare === "string" && bare && bare.length <= 2000 && !/[\s?&=]/.test(bare) && !/^https?:/i.test(bare)) {
+    let code = bare;
+    try { code = decodeURIComponent(bare); } catch { /* keep raw */ }
+    return { code, redirectBase: null };
+  }
+  return null;
 }
 
 export type QrStep = "wait" | "scanned" | "expired" | "confirmed" | "failed";

@@ -11,6 +11,10 @@ describe("TikTok QR linking rules", () => {
     expect(parseQrRedirect("https://mag-pro1.com/api/public/tiktok-oauth/callback?code=a%2Ab&state=s"))
       .toEqual({ code: "a*b", redirectBase: "https://mag-pro1.com/api/public/tiktok-oauth/callback" });
     expect(parseQrRedirect("https://mag-pro1.com/cb?state=s")).toBeNull();
+    expect(parseQrRedirect({ redirect_uri: "https%3A%2F%2Fmag-pro1.com%2Fcb%3Fcode%3Dabc%26state%3Ds" }))
+      .toEqual({ code: "abc", redirectBase: "https://mag-pro1.com/cb" });
+    expect(parseQrRedirect({ code: "raw-code_1" })).toEqual({ code: "raw-code_1", redirectBase: null });
+    expect(parseQrRedirect({ redirect_uri: "", code: "" })).toBeNull();
   });
   it("rejects a confirmed reply carrying another ticket", () => {
     expect(qrStep({ status: "confirmed", client_ticket: "mine" }, "mine")).toBe("confirmed");

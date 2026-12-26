@@ -111,8 +111,12 @@ export const checkTikTokQr = createServerFn({ method: "POST" }).middleware([requ
       console.error("TikTok check_qrcode failed:", String(reply?.error ?? reply?.status ?? "").slice(0, 60), String(json?.log_id ?? "").slice(0, 50));
       return { status: "failed", message: "تعذر إكمال الربط من TikTok" };
     }
-    const parsed = parseQrRedirect(String(reply?.redirect_uri ?? reply?.code ?? ""));
-    if (!parsed) return { status: "failed", message: "TikTok لم يرجع كود الموافقة" };
+    const parsed = parseQrRedirect(reply ?? {});
+    if (!parsed) {
+      // Field names only: values carry the authorization code.
+      console.error("TikTok check_qrcode confirmed without a readable code; fields:", Object.keys(reply ?? {}).join(",").slice(0, 200));
+      return { status: "failed", message: "TikTok لم يرجع كود الموافقة" };
+    }
     try {
       const { linkTikTokByCode } = await import("@/lib/tiktok/link.server");
       const linked = await linkTikTokByCode({ code: parsed.code, redirectUri: parsed.redirectBase ?? REDIRECT(), clientKey, clientSecret, userId: context.userId });
