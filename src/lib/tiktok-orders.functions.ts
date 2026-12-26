@@ -7,6 +7,15 @@ export const startOrderTikTokLink = createServerFn({ method: "POST" }).inputVali
   const { startOrderTikTok } = await import("./tiktok/order.server");
   return startOrderTikTok(data.order_code);
 });
+export const startOrderTikTokQrCode = createServerFn({ method: "POST" }).inputValidator((i) => codeSchema.parse(i)).handler(async ({ data }) => {
+  const { startOrderTikTokQr } = await import("./tiktok/order-qr.server");
+  return startOrderTikTokQr(data.order_code);
+});
+export const checkOrderTikTokQrCode = createServerFn({ method: "POST" })
+  .inputValidator((i) => codeSchema.extend({ session: z.string().min(10).max(4000) }).parse(i)).handler(async ({ data }) => {
+    const { checkOrderTikTokQr } = await import("./tiktok/order-qr.server");
+    return checkOrderTikTokQr(data.order_code, data.session);
+  });
 export const getOrderTikTokLink = createServerFn({ method: "GET" }).inputValidator((i) => codeSchema.parse(i)).handler(async ({ data }) => {
   const { ownedRechargeOrder } = await import("./tiktok/order.server");
   const { order, isRecharge, eligible, db } = await ownedRechargeOrder(data.order_code);

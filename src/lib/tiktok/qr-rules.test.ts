@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseQrRedirect, qrStep, withClientTicket } from "./qr-rules";
+import { parseQrRedirect, qrRedirectOrder, qrStep, withClientTicket } from "./qr-rules";
 
 describe("TikTok QR linking rules", () => {
   it("replaces the placeholder ticket in the scan URL", () => {
@@ -23,5 +23,11 @@ describe("TikTok QR linking rules", () => {
     expect(qrStep({ status: "expired", client_ticket: "" }, "mine")).toBe("expired");
     expect(qrStep({ status: "utilised", client_ticket: "mine" }, "mine")).toBe("failed");
     expect(qrStep({ error: "invalid_request" }, "mine")).toBe("failed");
+  });
+  it("offers the registered address first only when TikTok names another one", () => {
+    const registered = "https://mag-pro1.com/api/public/tiktok-oauth/callback";
+    expect(qrRedirectOrder(registered, null)).toEqual([null, registered]);
+    expect(qrRedirectOrder(registered, registered)).toEqual([null, registered]);
+    expect(qrRedirectOrder(registered, "https://other.example/cb")).toEqual([registered, null, "https://other.example/cb"]);
   });
 });

@@ -51,3 +51,12 @@ export function qrStep(reply: { status?: unknown; client_ticket?: unknown; error
   if (String(reply?.client_ticket ?? "") !== ticket) return "failed";
   return status;
 }
+
+/**
+ * Order in which redirect addresses are offered when exchanging a QR code. TikTok does
+ * not say which address it bound to the code and a wrong first guess burns the code,
+ * so a reply naming a different address puts the registered one first.
+ */
+export function qrRedirectOrder(configured: string, redirectBase: string | null): (string | null)[] {
+  return redirectBase && redirectBase !== configured ? [configured, null, redirectBase] : [null, configured];
+}
