@@ -7,6 +7,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { AlertTriangle, ExternalLink, QrCode, LockKeyhole, ShieldCheck, Video, RefreshCw, Unlink, Users, Heart, Eye, MessageCircle, Share2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { TikTokQrLink } from "./TikTokQrLink";
+import { TikTokRechargeButton } from "./TikTokRechargeButton";
 import { startTikTokLink, listTikTokAccounts, getTikTokAccountData, unlinkTikTokAccount } from "@/lib/tiktok.functions";
 
 type Account = { id: string; open_id: string; display_name: string; avatar_url: string | null; profile_url: string | null; bio_description: string | null; scope: string; linked_at: string };
@@ -46,7 +47,7 @@ export function TikTokAccountsPanel({ isAdmin }: { isAdmin: boolean }) {
           return <Card key={account.id}>
             <CardHeader className="pb-3"><div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3"><Avatar className="size-12"><AvatarImage src={account.avatar_url ?? undefined} /><AvatarFallback>TT</AvatarFallback></Avatar><div><CardTitle className="text-base">{account.display_name}</CardTitle><CardDescription>تم الربط {new Date(account.linked_at).toLocaleDateString("ar-EG")}</CardDescription></div></div>
-              <div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={() => { setSelected(selected === account.id ? null : account.id); if (!data) load.mutate({ id: account.id }); }} disabled={load.isPending}><Video className="ml-1 size-4" />{selected === account.id ? "إخفاء التفاصيل" : "عرض الفيديوهات"}</Button>{isAdmin && <Button size="sm" variant="ghost" onClick={() => { if (window.confirm("هل تريد فصل حساب TikTok؟")) unlink.mutate({ id: account.id }); }} disabled={unlink.isPending}><Unlink className="ml-1 size-4" />فصل</Button>}</div>
+              <div className="flex flex-wrap gap-2"><TikTokRechargeButton accountName={account.display_name} /><Button size="sm" variant="outline" onClick={() => { setSelected(selected === account.id ? null : account.id); if (!data) load.mutate({ id: account.id }); }} disabled={load.isPending}><Video className="ml-1 size-4" />{selected === account.id ? "إخفاء التفاصيل" : "عرض الفيديوهات"}</Button>{isAdmin && <Button size="sm" variant="ghost" onClick={() => { if (window.confirm("هل تريد فصل حساب TikTok؟")) unlink.mutate({ id: account.id }); }} disabled={unlink.isPending}><Unlink className="ml-1 size-4" />فصل</Button>}</div>
             </div></CardHeader>
             {selected === account.id && <CardContent className="space-y-4">
               {data?.profile && <div className="flex flex-wrap gap-3 text-sm"><Badge variant="secondary"><Users className="ml-1 size-3" /> المتابعون: {fmt(data.profile.follower_count)}</Badge><Badge variant="secondary"><Heart className="ml-1 size-3" /> الإعجابات: {fmt(data.profile.likes_count)}</Badge><Badge variant="secondary">الفيديوهات: {fmt(data.profile.video_count)}</Badge></div>}
