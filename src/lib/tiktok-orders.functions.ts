@@ -11,9 +11,9 @@ export const getOrderTikTokLink = createServerFn({ method: "GET" }).inputValidat
   const { ownedRechargeOrder } = await import("./tiktok/order.server");
   const { order, isRecharge, eligible, db } = await ownedRechargeOrder(data.order_code);
   if (!isRecharge) return { isRecharge: false, eligible: false, account: null };
-  const { data: link, error } = await db.from("tiktok_order_links").select("account:tiktok_accounts(id,display_name,avatar_url)").eq("order_id", order.id).maybeSingle();
+  const { data: link, error } = await db.from("tiktok_order_links").select("display_name,account:tiktok_accounts(id,display_name,avatar_url)").eq("order_id", order.id).maybeSingle();
   if (error) throw new Error("تعذر تحميل حساب الشحن؛ حاول مرة أخرى");
-  return { isRecharge, eligible, account: link?.account ?? null };
+  return { isRecharge, eligible, account: link ? (link.account ?? { id: null, display_name: link.display_name || "حساب TikTok تم فصله", avatar_url: null }) : null };
 });
 export const staffOrderTikTokLinks = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth])
   .inputValidator((i) => z.object({ ids: z.array(z.string().uuid()).max(1000) }).parse(i)).handler(async ({ context, data }) => {
@@ -28,7 +28,7 @@ export const staffOrderTikTokLinks = createServerFn({ method: "GET" }).middlewar
     if (!visible?.length) return [];
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const db: any = supabaseAdmin;
-    const { data: links, error: linksError } = await db.from("tiktok_order_links").select("order_id,account:tiktok_accounts(id,display_name,avatar_url)").in("order_id", visible.map((o) => o.id));
+    const { data: links, error: linksError } = await db.from("tiktok_order_links").select("order_id,display_name,account:tiktok_accounts(id,display_name,avatar_url)").in("order_id", visible.map((o) => o.id));
     if (linksError) throw new Error("تعذر تحميل حسابات طلبات الشحن");
-    return links ?? [];
+    return (links ?? []).map((link: any) => ({ ...link, account: link.account ?? { id: null, display_name: link.display_name || "حساب TikTok تم فصله", avatar_url: null } }));
   });

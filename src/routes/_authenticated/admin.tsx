@@ -1140,7 +1140,7 @@ function OrdersTab({ isAdmin }: { isAdmin: boolean }) {
                 <p className="text-sm font-bold">حساب TikTok للشحن: {link.account.display_name}</p>
                 <p className="text-xs text-muted-foreground">راجع إثبات الدفع قبل الشحن. تسجيل العميل هنا مش تسجيل دخول على صفحة دفع TikTok.</p>
                 <div className="flex flex-wrap gap-2 items-center">
-                  <TikTokRechargeButton accountName={link.account.display_name} />
+                  {link.account.id ? <TikTokRechargeButton accountName={link.account.display_name} /> : <span className="text-xs text-muted-foreground">تم فصل الحساب؛ الاسم محفوظ لتاريخ الطلب.</span>}
                   <Link to="/order/$code" params={{ code: o.order_code }} className="text-xs text-primary">صفحة طلب العميل</Link>
                 </div>
               </div>;

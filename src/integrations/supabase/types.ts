@@ -2674,21 +2674,24 @@ export type Database = {
       }
       tiktok_order_links: {
         Row: {
-          account_id: string
+          account_id: string | null
           created_at: string
+          display_name: string
           order_id: string
           updated_at: string
         }
         ComputedFields: never
         Insert: {
-          account_id: string
+          account_id?: string | null
           created_at?: string
+          display_name?: string
           order_id: string
           updated_at?: string
         }
         Update: {
-          account_id?: string
+          account_id?: string | null
           created_at?: string
+          display_name?: string
           order_id?: string
           updated_at?: string
         }

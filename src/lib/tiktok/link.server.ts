@@ -34,10 +34,17 @@ export async function linkTikTokByCode(input: { code: string; redirectUris: (str
   const profileJson: any = await profileRes.json();
   const u = profileJson?.data?.user;
   if (!profileRes.ok || profileJson.error?.code !== "ok" || !u?.open_id) throw new Error("profile_fetch_failed:" + clean(profileJson?.error?.code ?? profileRes.status));
-  const { data: account, error: upErr } = await admin.from("tiktok_accounts").upsert({
+  const accountPatch = {
     open_id: u.open_id, display_name: u.display_name || "TikTok User", avatar_url: u.avatar_url ?? null,
     scope: token.scope ?? "", ...(input.userId ? { linked_by: input.userId } : {}), updated_at: now,
-  }, { onConflict: "open_id" }).select("id").single();
+  };
+  // A guest relinking an existing account must not clear its original admin owner.
+  const { data: existing, error: existingError } = await admin.from("tiktok_accounts").select("id").eq("open_id", u.open_id).maybeSingle();
+  if (existingError) throw new Error("account_lookup_failed");
+  const accountWrite = existing
+    ? admin.from("tiktok_accounts").update(accountPatch).eq("id", existing.id)
+    : admin.from("tiktok_accounts").insert(accountPatch);
+  const { data: account, error: upErr } = await accountWrite.select("id").single();
   if (upErr || !account) throw new Error("account_save_failed:" + clean(upErr?.code ?? "unknown", 40));
   const { error: secretErr } = await admin.from("tiktok_account_secrets").upsert({
     account_id: account.id, access_token_ciphertext: encrypt(token.access_token), refresh_token_ciphertext: encrypt(token.refresh_token),

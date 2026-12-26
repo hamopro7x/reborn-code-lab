@@ -16,7 +16,7 @@ export function TikTokOrderLogin({ orderCode, orderStatus }: { orderCode: string
     <p className="text-xs text-muted-foreground">بنطلب الاسم والصورة فقط، من غير فيديوهات أو إحصائيات. مفيش دفع أو شحن تلقائي؛ التنفيذ بعد مراجعة إثبات الدفع.</p>
     {linked.isPending ? <p className="text-sm">جاري التحقق من حساب الطلب...</p>
       : linked.isError ? <p role="alert" className="text-sm text-destructive">{linked.error.message}</p>
-      : linked.data?.account ? <div className="rounded-xl border border-border p-3"><p className="font-bold">الحساب المرتبط: {linked.data.account.display_name}</p><p className="text-sm text-muted-foreground">حسابك ظهر للإدارة مع الطلب. تابع حالة طلبك هنا.</p></div>
+      : linked.data?.account ? <div className="rounded-xl border border-border p-3"><p className="font-bold">الحساب المرتبط: {linked.data.account.display_name}</p><p className="text-sm text-muted-foreground">{linked.data.account.id ? "حسابك ظهر للإدارة مع الطلب. تابع حالة طلبك هنا." : "الإدارة فصلت الحساب، واسمه محفوظ في طلبك. تواصل مع الإدارة للمتابعة."}</p></div>
       : linked.data?.eligible ? <Button onClick={() => start.mutate()} disabled={start.isPending}>{start.isPending ? "جاري فتح TikTok..." : "تسجيل دخول TikTok للشحن"}</Button>
       : <p className="text-sm text-muted-foreground">تسجيل TikTok متاح بعد رفع إثبات الدفع، وللطلبات اللي لسه تحت المراجعة أو التنفيذ.</p>}
     {search.tiktok === "failed" && !linked.data?.account && <p role="alert" className="text-sm text-destructive">تسجيل TikTok ما اكتملش. حاول تاني من الزر، واختار الحساب المطلوب.</p>}
