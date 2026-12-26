@@ -118,11 +118,17 @@ export const checkTikTokQr = createServerFn({ method: "POST" }).middleware([requ
       return { status: "failed", message: "TikTok لم يرجع كود الموافقة" };
     }
     try {
+    // The address TikTok bound to a QR code is undocumented and a wrong guess burns the
+    // code, so the order starts with the one a previous attempt has not already ruled out.
+    const configured = REDIRECT();
+    const differs = !!parsed.redirectBase && parsed.redirectBase !== configured;
+    const redirectUris: (string | null)[] = differs ? [configured, null, parsed.redirectBase] : [null, configured];
+    const note = "[" + Object.keys(reply ?? {}).sort().join(",").slice(0, 80) + ";base=" + (parsed.redirectBase ? (differs ? parsed.redirectBase.slice(0, 90) : "same") : "none") + "]";
       const { linkTikTokByCode } = await import("@/lib/tiktok/link.server");
-      const linked = await linkTikTokByCode({ code: parsed.code, redirectUris: [...new Set([parsed.redirectBase ?? REDIRECT(), REDIRECT()]), null], clientKey, clientSecret, userId: context.userId });
+      const linked = await linkTikTokByCode({ code: parsed.code, redirectUris, note, clientKey, clientSecret, userId: context.userId });
       return { status: "linked", name: linked.displayName };
     } catch (error: any) {
-      const stage = String(error?.message ?? "unknown").replace(/[^a-zA-Z0-9_ .:-]/g, "").slice(0, 150);
+      const stage = String(error?.message ?? "unknown").replace(/[^a-zA-Z0-9_ .:\/|,;=[\]-]/g, "").slice(0, 420);
       console.error("TikTok QR link failed:", stage);
       return { status: "failed", message: "فشل ربط TikTok في المرحلة: " + stage };
     }

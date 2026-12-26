@@ -65,7 +65,7 @@ export function TikTokQrLink({ open, onOpenChange, onLinked }: { open: boolean; 
           <DialogDescription>العميل يفتح تطبيق TikTok على موبايله، يضغط على علامة المسح، ويصوّر الكود ده ثم يوافق.</DialogDescription>
         </DialogHeader>
         <div className="flex aspect-square w-full items-center justify-center overflow-hidden rounded-xl border bg-white">
-          {phase === "error" ? <div className="space-y-3 p-4 text-center"><p className="text-sm text-destructive">{error}</p><Button size="sm" variant="outline" onClick={() => void start()}><RefreshCw className="ml-2 size-4" />حاول تاني</Button></div>
+          {phase === "error" ? <div className="space-y-3 p-4 text-center"><p dir="auto" className="break-words text-xs text-destructive">{error}</p><Button size="sm" variant="outline" onClick={() => void start()}><RefreshCw className="ml-2 size-4" />حاول تاني</Button></div>
           : phase === "loading" || !image ? <Loader2 className="size-7 animate-spin text-neutral-500" />
           : <img src={image} alt="كود ربط TikTok" className={"size-full object-contain transition-opacity " + (phase === "scanned" ? "opacity-20" : "")} />}
         </div>
