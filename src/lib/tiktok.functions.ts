@@ -119,10 +119,10 @@ export const checkTikTokQr = createServerFn({ method: "POST" }).middleware([requ
     }
     try {
       const { linkTikTokByCode } = await import("@/lib/tiktok/link.server");
-      const linked = await linkTikTokByCode({ code: parsed.code, redirectUri: parsed.redirectBase ?? REDIRECT(), clientKey, clientSecret, userId: context.userId });
+      const linked = await linkTikTokByCode({ code: parsed.code, redirectUris: [...new Set([parsed.redirectBase ?? REDIRECT(), REDIRECT()]), null], clientKey, clientSecret, userId: context.userId });
       return { status: "linked", name: linked.displayName };
     } catch (error: any) {
-      const stage = String(error?.message ?? "unknown").replace(/[^a-zA-Z0-9_.:-]/g, "").slice(0, 80);
+      const stage = String(error?.message ?? "unknown").replace(/[^a-zA-Z0-9_ .:-]/g, "").slice(0, 150);
       console.error("TikTok QR link failed:", stage);
       return { status: "failed", message: "فشل ربط TikTok في المرحلة: " + stage };
     }
