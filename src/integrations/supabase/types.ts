@@ -3563,6 +3563,17 @@ export type Database = {
         Args: { p_by: string; p_key: string; p_secret: string }
         Returns: boolean
       }
+      list_payment_methods_public: {
+        Args: { p_country_code?: string }
+        Returns: {
+          country_code: string
+          icon: string
+          id: string
+          name: string
+          sort_order: number
+          type: string
+        }[]
+      }
       mail_is_staff: { Args: { _uid: string }; Returns: boolean }
       payment_method_details: {
         Args: { p_id: string }

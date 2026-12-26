@@ -20,20 +20,16 @@ async function publicClient() {
 
 /**
  * Public list of active payment methods WITHOUT sensitive account details.
- * Reads the payment_methods_public view; account numbers are never exposed in bulk.
+ * Uses a service-only, safe-column RPC over payment_methods_public.
+ * Never opens direct visitor access to the sensitive base table.
  */
 export const listPublicPaymentMethods = createServerFn({ method: "POST" })
   .inputValidator((d) => listSchema.parse(d))
   .handler(async ({ data }) => {
-    const supabase = await publicClient();
-    let query = supabase
-      .from("payment_methods_public")
-      .select("id, name, type, icon, country_code, sort_order")
-      .order("sort_order");
-    if (data.country_code) {
-      query = query.or(`country_code.eq.${data.country_code},country_code.is.null`);
-    }
-    const { data: rows, error } = await query;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: rows, error } = await supabaseAdmin.rpc("list_payment_methods_public", {
+      ...(data.country_code ? { p_country_code: data.country_code } : {}),
+    });
     if (error) throw new Error("Failed to load payment methods");
     return rows ?? [];
   });
