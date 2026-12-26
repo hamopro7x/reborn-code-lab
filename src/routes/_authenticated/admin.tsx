@@ -55,6 +55,8 @@ import { AdminSheet } from "@/components/admin/AdminSheet";
 import { GmailInbox, MailNotifier } from "@/components/admin/GmailInbox";
 import { StaffChat } from "@/components/admin/StaffChat";
 import { TikTokAccountsPanel } from "@/components/admin/TikTokAccountsPanel";
+import { TikTokRechargeButton } from "@/components/admin/TikTokRechargeButton";
+import { staffOrderTikTokLinks } from "@/lib/tiktok-orders.functions";
 import { MessagesSquare } from "lucide-react";
 import { Mail, Wallet } from "lucide-react";
 
@@ -992,6 +994,7 @@ function EmployeesTab() {
 // ============ ORDERS ============
 function OrdersTab({ isAdmin }: { isAdmin: boolean }) {
   const qc = useQueryClient();
+  const getTikTokLinks = useServerFn(staffOrderTikTokLinks);
   const deleteAllFn = useServerFn(deleteAllOrders);
   const [deleting, setDeleting] = useState(false);
   const [filter, setFilter] = useState<string>("awaiting_confirmation");
@@ -1004,6 +1007,13 @@ function OrdersTab({ isAdmin }: { isAdmin: boolean }) {
       if (!search.trim() && filter !== "all") q = q.eq("status", filter as any);
       return (await q).data ?? [];
     },
+  });
+  const orderIds = (ordersQ.data ?? []).map((o: any) => o.id);
+  const tiktokLinksQ = useQuery({
+    queryKey: ["staff-order-tiktok-links", orderIds],
+    queryFn: () => getTikTokLinks({ data: { ids: orderIds } }),
+    enabled: orderIds.length > 0,
+    refetchInterval: 8000,
   });
 
   async function updateStatus(id: string, status: string) {
@@ -1123,6 +1133,18 @@ function OrdersTab({ isAdmin }: { isAdmin: boolean }) {
                 )}
               </div>
             </div>
+            {(() => {
+              const link = (tiktokLinksQ.data ?? []).find((l: any) => l.order_id === o.id);
+              if (!link?.account) return null;
+              return <div className="mt-3 rounded-xl border border-border p-3 space-y-2">
+                <p className="text-sm font-bold">حساب TikTok للشحن: {link.account.display_name}</p>
+                <p className="text-xs text-muted-foreground">راجع إثبات الدفع قبل الشحن. تسجيل العميل هنا مش تسجيل دخول على صفحة دفع TikTok.</p>
+                <div className="flex flex-wrap gap-2 items-center">
+                  <TikTokRechargeButton accountName={link.account.display_name} />
+                  <Link to="/order/$code" params={{ code: o.order_code }} className="text-xs text-primary">صفحة طلب العميل</Link>
+                </div>
+              </div>;
+            })()}
             {o.status !== "completed" && o.status !== "cancelled" && o.status !== "rejected" && (
               <div className="mt-3 flex flex-wrap gap-2 border-t border-border pt-3">
                 {o.status !== "confirmed" && (
@@ -1138,6 +1160,7 @@ function OrdersTab({ isAdmin }: { isAdmin: boolean }) {
           </div>
         ))}
         {rows.length === 0 && <div className="card-surface rounded-2xl p-12 text-center text-muted-foreground">لا توجد طلبات</div>}
+        {tiktokLinksQ.isError && <p className="text-sm text-destructive">تعذر تحميل حسابات TikTok المرتبطة بالطلبات؛ حاول مرة أخرى قبل الشحن.</p>}
       </div>
     </div>
   );

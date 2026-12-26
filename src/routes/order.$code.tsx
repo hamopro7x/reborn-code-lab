@@ -8,8 +8,10 @@ import { Button } from "@/components/ui/button";
 import { CheckCircle2, Copy, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
 import { useEffect, useState } from "react";
+import { TikTokOrderLogin } from "@/components/site/TikTokOrderLogin";
 
 export const Route = createFileRoute("/order/$code")({
+  validateSearch: (search: Record<string, unknown>): { tiktok?: string } => ({ tiktok: typeof search.tiktok === "string" ? search.tiktok : undefined }),
   component: OrderPage,
   head: () => ({
     meta: [
@@ -133,6 +135,8 @@ function OrderPage() {
                 </Button>
               </a>
             )}
+
+            {o.is_tiktok_recharge && <TikTokOrderLogin orderCode={code} orderStatus={o.status} />}
 
             <div className="text-center mt-6">
               <Link to="/shop" className="text-primary text-sm">متابعة التسوق</Link>

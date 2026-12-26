@@ -1,0 +1,2 @@
+CREATE POLICY "Site server manages order TikTok sessions" ON public.tiktok_order_oauth_states FOR ALL TO service_role USING (true) WITH CHECK (true);
+CREATE POLICY "Site server manages order TikTok links" ON public.tiktok_order_links FOR ALL TO service_role USING (true) WITH CHECK (true);

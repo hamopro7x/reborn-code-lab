@@ -2672,6 +2672,79 @@ export type Database = {
         }
         Relationships: []
       }
+      tiktok_order_links: {
+        Row: {
+          account_id: string
+          created_at: string
+          order_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_id: string
+          created_at?: string
+          order_id: string
+          updated_at?: string
+        }
+        Update: {
+          account_id?: string
+          created_at?: string
+          order_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tiktok_order_links_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "tiktok_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tiktok_order_links_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tiktok_order_oauth_states: {
+        Row: {
+          created_at: string
+          expires_at: string
+          order_id: string
+          state_hash: string
+          updated_at: string
+          used_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          expires_at: string
+          order_id: string
+          state_hash: string
+          updated_at?: string
+          used_at?: string | null
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string
+          order_id?: string
+          state_hash?: string
+          updated_at?: string
+          used_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tiktok_order_oauth_states_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_devices: {
         Row: {
           device_fingerprint: string
@@ -3493,6 +3566,10 @@ export type Database = {
       staff_chat_upload_ready: {
         Args: { p_id: string; p_user: string }
         Returns: undefined
+      }
+      tiktok_finish_order_link: {
+        Args: { p_account_id: string; p_state_hash: string }
+        Returns: string
       }
       work_assign_txn: {
         Args: { p_ledger_id: string; p_shift_id: string }

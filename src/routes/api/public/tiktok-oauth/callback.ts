@@ -27,6 +27,10 @@ export const Route = createFileRoute("/api/public/tiktok-oauth/callback")({
     const url = new URL(request.url);
     const state = url.searchParams.get("state") ?? "";
     const code = url.searchParams.get("code") ?? "";
+    if (state.startsWith("order.")) {
+      const { finishOrderTikTok } = await import("@/lib/tiktok/order.server");
+      return finishOrderTikTok(request);
+    }
     if (url.searchParams.get("error")) return resultPage(false, "تم إلغاء ربط TikTok");
     if (!state || !code || state.length > 300 || code.length > 2000) return resultPage(false, "طلب ربط غير صالح");
     const cookie = (request.headers.get("cookie") ?? "").split(/;\s*/).find(v => v.startsWith("mgpro_tiktok_oauth="));

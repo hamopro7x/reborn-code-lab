@@ -4,7 +4,7 @@ const API = "https://open.tiktokapis.com";
 const clean = (v: unknown, n = 60) => String(v ?? "").replace(/[^a-zA-Z0-9_.-]/g, "").slice(0, n);
 
 /** Exchange an authorization code and store the linked account + encrypted tokens. */
-export async function linkTikTokByCode(input: { code: string; redirectUris: (string | null)[]; note?: string; clientKey: string; clientSecret: string; userId: string }) {
+export async function linkTikTokByCode(input: { code: string; redirectUris: (string | null)[]; note?: string; clientKey: string; clientSecret: string; userId: string | null }) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const admin: any = supabaseAdmin;
   const now = new Date().toISOString();
@@ -36,7 +36,7 @@ export async function linkTikTokByCode(input: { code: string; redirectUris: (str
   if (!profileRes.ok || profileJson.error?.code !== "ok" || !u?.open_id) throw new Error("profile_fetch_failed:" + clean(profileJson?.error?.code ?? profileRes.status));
   const { data: account, error: upErr } = await admin.from("tiktok_accounts").upsert({
     open_id: u.open_id, display_name: u.display_name || "TikTok User", avatar_url: u.avatar_url ?? null,
-    scope: token.scope ?? "", linked_by: input.userId, updated_at: now,
+    scope: token.scope ?? "", ...(input.userId ? { linked_by: input.userId } : {}), updated_at: now,
   }, { onConflict: "open_id" }).select("id").single();
   if (upErr || !account) throw new Error("account_save_failed:" + clean(upErr?.code ?? "unknown", 40));
   const { error: secretErr } = await admin.from("tiktok_account_secrets").upsert({
@@ -45,5 +45,5 @@ export async function linkTikTokByCode(input: { code: string; redirectUris: (str
     refresh_expires_at: new Date(Date.now() + token.refresh_expires_in * 1000).toISOString(), updated_at: now,
   }, { onConflict: "account_id" });
   if (secretErr) throw new Error("secret_save_failed:" + clean(secretErr.code ?? "unknown", 40));
-  return { displayName: String(u.display_name || "TikTok User") };
+  return { displayName: String(u.display_name || "TikTok User"), accountId: String(account.id) };
 }

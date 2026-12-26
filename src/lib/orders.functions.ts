@@ -211,10 +211,11 @@ export const getOrderByCode = createServerFn({ method: "GET" })
 
     const { data: items } = await supabaseAdmin
       .from("order_items")
-      .select("id, product_name, unit_price, quantity, warranty_days")
+      .select("id, product_name, unit_price, quantity, warranty_days, product:products(category:categories(slug))")
       .eq("order_id", order.id);
 
-    return { ...order, items: items ?? [] };
+    const is_tiktok_recharge = (items ?? []).some((item: any) => item.product?.category?.slug === "tiktok-coins");
+    return { ...order, is_tiktok_recharge, items: (items ?? []).map(({ product: _product, ...item }) => item) };
   });
 
 // Lists this browser's recent guest orders. Ownership comes only from the
