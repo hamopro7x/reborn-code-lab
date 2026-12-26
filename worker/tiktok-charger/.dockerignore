@@ -1,0 +1,6 @@
+*
+!package.json
+!main.mjs
+!browser.mjs
+!payment.mjs
+!Dockerfile

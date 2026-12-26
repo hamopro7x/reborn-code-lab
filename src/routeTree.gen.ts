@@ -39,6 +39,7 @@ import { Route as ApiPublicAgentVersionRouteImport } from './routes/api/public/a
 import { Route as ApiPublicBuildVersionRouteImport } from './routes/api/public/build-version'
 import { Route as ApiPublicCardTransactionsRouteImport } from './routes/api/public/card-transactions'
 import { Route as ApiPublicIceServersRouteImport } from './routes/api/public/ice-servers'
+import { Route as ApiPublicTiktokWorkerRouteImport } from './routes/api/public/tiktok-worker'
 import { Route as ApiPublicAgentRpcFnRouteImport } from './routes/api/public/agent-rpc.$fn'
 import { Route as ApiPublicHooksBybitLedgerSyncRouteImport } from './routes/api/public/hooks/bybit-ledger-sync'
 import { Route as ApiPublicHooksMailSyncRouteImport } from './routes/api/public/hooks/mail-sync'
@@ -200,6 +201,11 @@ const ApiPublicIceServersRoute = ApiPublicIceServersRouteImport.update({
   path: '/api/public/ice-servers',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicTiktokWorkerRoute = ApiPublicTiktokWorkerRouteImport.update({
+  id: '/api/public/tiktok-worker',
+  path: '/api/public/tiktok-worker',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicAgentRpcFnRoute = ApiPublicAgentRpcFnRouteImport.update({
   id: '/api/public/agent-rpc/$fn',
   path: '/api/public/agent-rpc/$fn',
@@ -264,6 +270,7 @@ export interface FileRoutesByFullPath {
   '/api/public/build-version': typeof ApiPublicBuildVersionRoute
   '/api/public/card-transactions': typeof ApiPublicCardTransactionsRoute
   '/api/public/ice-servers': typeof ApiPublicIceServersRoute
+  '/api/public/tiktok-worker': typeof ApiPublicTiktokWorkerRoute
   '/api/public/agent-rpc/$fn': typeof ApiPublicAgentRpcFnRoute
   '/api/public/hooks/bybit-ledger-sync': typeof ApiPublicHooksBybitLedgerSyncRoute
   '/api/public/hooks/mail-sync': typeof ApiPublicHooksMailSyncRoute
@@ -301,6 +308,7 @@ export interface FileRoutesByTo {
   '/api/public/build-version': typeof ApiPublicBuildVersionRoute
   '/api/public/card-transactions': typeof ApiPublicCardTransactionsRoute
   '/api/public/ice-servers': typeof ApiPublicIceServersRoute
+  '/api/public/tiktok-worker': typeof ApiPublicTiktokWorkerRoute
   '/api/public/agent-rpc/$fn': typeof ApiPublicAgentRpcFnRoute
   '/api/public/hooks/bybit-ledger-sync': typeof ApiPublicHooksBybitLedgerSyncRoute
   '/api/public/hooks/mail-sync': typeof ApiPublicHooksMailSyncRoute
@@ -340,6 +348,7 @@ export interface FileRoutesById {
   '/api/public/build-version': typeof ApiPublicBuildVersionRoute
   '/api/public/card-transactions': typeof ApiPublicCardTransactionsRoute
   '/api/public/ice-servers': typeof ApiPublicIceServersRoute
+  '/api/public/tiktok-worker': typeof ApiPublicTiktokWorkerRoute
   '/api/public/agent-rpc/$fn': typeof ApiPublicAgentRpcFnRoute
   '/api/public/hooks/bybit-ledger-sync': typeof ApiPublicHooksBybitLedgerSyncRoute
   '/api/public/hooks/mail-sync': typeof ApiPublicHooksMailSyncRoute
@@ -379,6 +388,7 @@ export interface FileRouteTypes {
     | '/api/public/build-version'
     | '/api/public/card-transactions'
     | '/api/public/ice-servers'
+    | '/api/public/tiktok-worker'
     | '/api/public/agent-rpc/$fn'
     | '/api/public/hooks/bybit-ledger-sync'
     | '/api/public/hooks/mail-sync'
@@ -416,6 +426,7 @@ export interface FileRouteTypes {
     | '/api/public/build-version'
     | '/api/public/card-transactions'
     | '/api/public/ice-servers'
+    | '/api/public/tiktok-worker'
     | '/api/public/agent-rpc/$fn'
     | '/api/public/hooks/bybit-ledger-sync'
     | '/api/public/hooks/mail-sync'
@@ -454,6 +465,7 @@ export interface FileRouteTypes {
     | '/api/public/build-version'
     | '/api/public/card-transactions'
     | '/api/public/ice-servers'
+    | '/api/public/tiktok-worker'
     | '/api/public/agent-rpc/$fn'
     | '/api/public/hooks/bybit-ledger-sync'
     | '/api/public/hooks/mail-sync'
@@ -491,6 +503,7 @@ export interface RootRouteChildren {
   ApiPublicBuildVersionRoute: typeof ApiPublicBuildVersionRoute
   ApiPublicCardTransactionsRoute: typeof ApiPublicCardTransactionsRoute
   ApiPublicIceServersRoute: typeof ApiPublicIceServersRoute
+  ApiPublicTiktokWorkerRoute: typeof ApiPublicTiktokWorkerRoute
   ApiPublicAgentRpcFnRoute: typeof ApiPublicAgentRpcFnRoute
   ApiPublicHooksBybitLedgerSyncRoute: typeof ApiPublicHooksBybitLedgerSyncRoute
   ApiPublicHooksMailSyncRoute: typeof ApiPublicHooksMailSyncRoute
@@ -711,6 +724,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicIceServersRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/tiktok-worker': {
+      id: '/api/public/tiktok-worker'
+      path: '/api/public/tiktok-worker'
+      fullPath: '/api/public/tiktok-worker'
+      preLoaderRoute: typeof ApiPublicTiktokWorkerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/agent-rpc/$fn': {
       id: '/api/public/agent-rpc/$fn'
       path: '/api/public/agent-rpc/$fn'
@@ -799,6 +819,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicBuildVersionRoute: ApiPublicBuildVersionRoute,
   ApiPublicCardTransactionsRoute: ApiPublicCardTransactionsRoute,
   ApiPublicIceServersRoute: ApiPublicIceServersRoute,
+  ApiPublicTiktokWorkerRoute: ApiPublicTiktokWorkerRoute,
   ApiPublicAgentRpcFnRoute: ApiPublicAgentRpcFnRoute,
   ApiPublicHooksBybitLedgerSyncRoute: ApiPublicHooksBybitLedgerSyncRoute,
   ApiPublicHooksMailSyncRoute: ApiPublicHooksMailSyncRoute,

@@ -3,8 +3,13 @@ import { useServerFn } from "@tanstack/react-start";
 import { useSearch } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { getOrderTikTokLink, startOrderTikTokLink } from "@/lib/tiktok-orders.functions";
+import { TikTokBrowserSession } from "./TikTokBrowserSession";
 
 export function TikTokOrderLogin({ orderCode, orderStatus }: { orderCode: string; orderStatus: string }) {
+  return <TikTokBrowserSession orderCode={orderCode}><LegacyTikTokOrderLogin orderCode={orderCode} orderStatus={orderStatus} /></TikTokBrowserSession>;
+}
+
+function LegacyTikTokOrderLogin({ orderCode, orderStatus }: { orderCode: string; orderStatus: string }) {
   const getLink = useServerFn(getOrderTikTokLink);
   const startLink = useServerFn(startOrderTikTokLink);
   const search = useSearch({ strict: false }) as { tiktok?: string };

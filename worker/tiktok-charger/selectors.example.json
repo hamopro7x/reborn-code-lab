@@ -1,0 +1,20 @@
+{
+  "_notice": "Configuration template, NOT verified TikTok selectors. Copy to a private selectors.json after inspecting the actual official TikTok page for the server region. An empty selector fails closed. Never point qr to the full page or use a success selector for receipt.",
+  "login_steps": [],
+  "qr": "",
+  "username": "",
+  "balance": "",
+  "challenge": "",
+  "coin_input": "",
+  "checkout": "",
+  "summary_username": "",
+  "summary_coins": "",
+  "amount": "",
+  "currency": "",
+  "card_frame": "",
+  "card_number": "",
+  "card_expiry": "",
+  "card_cvv": "",
+  "submit": "",
+  "receipt": ""
+}

@@ -1,0 +1,15 @@
+{
+  "name": "mgpro-tiktok-charger",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node main.mjs",
+    "test": "node --test *.check.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "playwright": "1.66.1"
+  }
+}

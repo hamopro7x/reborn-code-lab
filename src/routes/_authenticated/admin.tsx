@@ -57,6 +57,8 @@ import { StaffChat } from "@/components/admin/StaffChat";
 import { TikTokAccountsPanel } from "@/components/admin/TikTokAccountsPanel";
 import { TikTokRechargeButton } from "@/components/admin/TikTokRechargeButton";
 import { staffOrderTikTokLinks } from "@/lib/tiktok-orders.functions";
+import { TikTokBrowserCharge } from "@/components/admin/TikTokBrowserCharge";
+import { getStaffTikTokBrowserSessions } from "@/lib/tiktok-browser.functions";
 import { MessagesSquare } from "lucide-react";
 import { Mail, Wallet } from "lucide-react";
 
@@ -995,6 +997,7 @@ function EmployeesTab() {
 function OrdersTab({ isAdmin }: { isAdmin: boolean }) {
   const qc = useQueryClient();
   const getTikTokLinks = useServerFn(staffOrderTikTokLinks);
+  const getBrowserSessions = useServerFn(getStaffTikTokBrowserSessions);
   const deleteAllFn = useServerFn(deleteAllOrders);
   const [deleting, setDeleting] = useState(false);
   const [filter, setFilter] = useState<string>("awaiting_confirmation");
@@ -1014,6 +1017,13 @@ function OrdersTab({ isAdmin }: { isAdmin: boolean }) {
     queryFn: () => getTikTokLinks({ data: { ids: orderIds } }),
     enabled: orderIds.length > 0,
     refetchInterval: 8000,
+  });
+
+  const browserSessionsQ = useQuery({
+    queryKey: ["staff-tiktok-browser", orderIds],
+    queryFn: () => getBrowserSessions({ data: { ids: orderIds } }),
+    enabled: orderIds.length > 0,
+    refetchInterval: (q) => q.state.data?.enabled ? livePoll(5000)(q) : false,
   });
 
   async function updateStatus(id: string, status: string) {
@@ -1133,7 +1143,9 @@ function OrdersTab({ isAdmin }: { isAdmin: boolean }) {
                 )}
               </div>
             </div>
+            <TikTokBrowserCharge orderId={o.id} orderStatus={o.status} session={browserSessionsQ.data?.sessions.find((s: any) => s.order_id === o.id)?.session ?? null} />
             {(() => {
+              if (!browserSessionsQ.data || browserSessionsQ.data.enabled) return null;
               const link = (tiktokLinksQ.data ?? []).find((l: any) => l.order_id === o.id);
               if (!link?.account) return null;
               return <div className="mt-3 rounded-xl border border-border p-3 space-y-2">
@@ -1160,6 +1172,7 @@ function OrdersTab({ isAdmin }: { isAdmin: boolean }) {
           </div>
         ))}
         {rows.length === 0 && <div className="card-surface rounded-2xl p-12 text-center text-muted-foreground">لا توجد طلبات</div>}
+        {browserSessionsQ.isError && <p className="text-sm text-destructive">تعذر التحقق من جلسات الشحن؛ راجعها قبل أي شحن بديل.</p>}
         {tiktokLinksQ.isError && <p className="text-sm text-destructive">تعذر تحميل حسابات TikTok المرتبطة بالطلبات؛ حاول مرة أخرى قبل الشحن.</p>}
       </div>
     </div>
