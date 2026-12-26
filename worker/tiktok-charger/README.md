@@ -58,6 +58,11 @@ passwords or OTPs into MG Pro. A payment with an unknown result is never retried
    Perform an attended low-value live transaction only with separate permission.
 
 Run worker: `bun install --frozen-lockfile` then `bun run start` from this folder.
+With `TIKTOK_BROWSER_ENABLED` unset or false, the worker stays idle without
+launching Chromium or taking jobs, and shuts down cleanly on SIGTERM. This lets
+the same-app Machine be inspected before enabling customer sessions. The runtime
+image installs Chromium's shared-library dependencies as well as its binaries;
+dependencies installed in the intermediate build stage alone do not reach runtime.
 The root Dockerfile and fly.toml include this worker; never deploy this folder
 as a separate Fly app. Inject secrets at runtime. Disable core dumps; do not
 turn on Playwright tracing, videos, HAR or verbose browser logs.

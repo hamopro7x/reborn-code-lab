@@ -1,4 +1,3 @@
-import { chromium } from 'playwright';
 import { setTimeout as delay } from 'node:timers/promises';
 import { TikTokBrowser, loadSelectors, selectorsFromJson, paymentSelectorsReady } from './browser.mjs';
 import { executePayment } from './payment.mjs';
@@ -6,6 +5,18 @@ import { executePayment } from './payment.mjs';
 // Standalone Node worker, never imported by the website. No cookies, passwords,
 // screenshots of login pages, traces, storageState or payment fields are persisted.
 const env = process.env;
+// Stay available for attended setup without claiming jobs or launching Chromium
+// before the website and worker have both been explicitly enabled.
+if (env['TIKTOK_BROWSER_ENABLED'] !== 'true') {
+  console.info('worker_disabled_pending_configuration');
+  await new Promise((resolve) => {
+    const keepAlive = setInterval(() => {}, 60000);
+    const stop = () => { clearInterval(keepAlive); resolve(); };
+    process.once('SIGINT', stop);
+    process.once('SIGTERM', stop);
+  });
+  process.exit(0);
+}
 const site = new URL(env['MGPRO_SITE_URL'] ?? 'https://mag-pro1.com');
 if (site.protocol !== 'https:' || site.origin !== site.href.replace(/\/$/, '')) throw new Error('https_origin_required');
 const token = env['TIKTOK_WORKER_TOKEN'];
@@ -17,6 +28,7 @@ const paymentsEnabled = env['TIKTOK_PAYMENT_ENABLED'] === 'true';
 if (paymentsEnabled && (!paymentSelectorsReady(selectors) || !['TIKTOK_CARD_NUMBER','TIKTOK_CARD_EXPIRY','TIKTOK_CARD_CVV'].every((k) => env[k]))) throw new Error('payment_configuration_incomplete');
 const capacity = Math.min(4, Math.max(1, Number(env['TIKTOK_BROWSER_CONCURRENCY'] ?? 2) || 2));
 let stopping = false;
+const { chromium } = await import('playwright');
 const browser = await chromium.launch({ headless: true });
 browser.on('disconnected', () => { stopping = true; });
 async function api(body) {

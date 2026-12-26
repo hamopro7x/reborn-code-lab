@@ -46,6 +46,8 @@ COPY --from=build /app/scripts/fly-start.mjs ./scripts/fly-start.mjs
 COPY --from=build /app/scripts/bybit-poll.mjs ./scripts/bybit-poll.mjs
 COPY --from=tiktok-worker /app/worker/tiktok-charger ./worker/tiktok-charger
 COPY --from=tiktok-worker /ms-playwright /ms-playwright
+RUN node worker/tiktok-charger/node_modules/playwright/cli.js install-deps chromium \
+    && rm -rf /var/lib/apt/lists/*
 RUN chown -R node:node /app/worker /ms-playwright
 
 EXPOSE 3000

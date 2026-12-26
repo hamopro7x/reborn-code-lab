@@ -30,5 +30,6 @@ describe("TikTok worker deployment isolation", () => {
     expect(dockerfile).toContain("npx playwright install --with-deps chromium");
     expect(dockerfile).toContain("COPY --from=tiktok-worker /app/worker/tiktok-charger");
     expect(dockerfile).toContain("COPY --from=tiktok-worker /ms-playwright");
+    expect(dockerfile.split("AS runtime")[1]).toContain("install-deps chromium");
   });
 });
