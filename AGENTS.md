@@ -39,4 +39,3 @@
 - Automatic live-event refreshes use refreshQueries with cancelRefetch:false and active-only reads; batch burst events before invalidation. Why: repeated events otherwise restart loading requests and multiply server work across sections. Explicit user mutations retain their own refresh behavior.
 - DB requests have deadlines (`timeout-fetch.ts`, not storage); polls use `livePoll` backoff; hooks are single-flight. Why: a stalled DB piled requests until the server died.
 - Keep OKX provider-isolated and sync independent of Bybit failure; saveLedgerRows is for asset movements only, never bills/orders. Why: no mixing or double counting.
-- TikTok linking defaults to Login Kit QR; the QR session is an encrypted admin-bound blob returned on each poll, no server row. Why: clients authorise on their own phones, concurrently.
