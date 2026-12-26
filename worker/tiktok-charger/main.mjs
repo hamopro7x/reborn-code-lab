@@ -1,6 +1,6 @@
 import { chromium } from 'playwright';
 import { setTimeout as delay } from 'node:timers/promises';
-import { TikTokBrowser, loadSelectors, paymentSelectorsReady } from './browser.mjs';
+import { TikTokBrowser, loadSelectors, selectorsFromJson, paymentSelectorsReady } from './browser.mjs';
 import { executePayment } from './payment.mjs';
 
 // Standalone Node worker, never imported by the website. No cookies, passwords,
@@ -10,7 +10,9 @@ const site = new URL(env['MGPRO_SITE_URL'] ?? 'https://mag-pro1.com');
 if (site.protocol !== 'https:' || site.origin !== site.href.replace(/\/$/, '')) throw new Error('https_origin_required');
 const token = env['TIKTOK_WORKER_TOKEN'];
 if (!token || token.length < 32) throw new Error('worker_token_required');
-const selectors = await loadSelectors(env['TIKTOK_SELECTORS_FILE'] ?? './selectors.json');
+const selectors = env['TIKTOK_SELECTORS_JSON']
+  ? selectorsFromJson(env['TIKTOK_SELECTORS_JSON'])
+  : await loadSelectors(env['TIKTOK_SELECTORS_FILE'] ?? './selectors.json');
 const paymentsEnabled = env['TIKTOK_PAYMENT_ENABLED'] === 'true';
 if (paymentsEnabled && (!paymentSelectorsReady(selectors) || !['TIKTOK_CARD_NUMBER','TIKTOK_CARD_EXPIRY','TIKTOK_CARD_CVV'].every((k) => env[k]))) throw new Error('payment_configuration_incomplete');
 const capacity = Math.min(4, Math.max(1, Number(env['TIKTOK_BROWSER_CONCURRENCY'] ?? 2) || 2));

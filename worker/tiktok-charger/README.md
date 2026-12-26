@@ -1,4 +1,4 @@
-# MG Pro — isolated TikTok browser worker
+# MG Pro — TikTok browser worker inside m-hamo
 
 ## Status: integration scaffold, NOT production-ready
 
@@ -21,30 +21,35 @@ passwords or OTPs into MG Pro. A payment with an unknown result is never retried
 1. Owner approves applying `supabase/manual/tiktok_browser_sessions.sql` to the
    **existing** Supabase. It adds a service-only table/RPCs; no old data rewrite.
    Do not use the older `tiktok_auto_charge.sql` installer for this path.
-2. Provision a separate always-on Node/Chromium worker on owner-controlled
-   infrastructure. The website runtime never launches Chromium. No assumption
-   is made that a second VPS already exists. Do not mount browser profiles or
-   expose CDP/debug ports. Keep the existing Fly website/deploy.ps1 unchanged.
+2. Run the worker as the `tiktok-worker` process group in the existing
+   `m-hamo` Fly app, on its own 1GB Machine with no public service. The root
+   Dockerfile includes Chromium; website `app` Machines remain separate at
+   512MB. Do not create a separate Fly app, mount browser profiles or expose
+   CDP/debug ports. Deployment still uses the existing owner-approved flow.
 3. Set a new random `TIKTOK_WORKER_TOKEN` (at least 32 characters) securely in
    **both** website runtime and worker runtime; never in VITE_ or chat. Website:
    `TIKTOK_BROWSER_ENABLED=true` only AFTER worker and schema validation.
 4. Worker runtime: `MGPRO_SITE_URL=https://mag-pro1.com`,
-   `TIKTOK_SELECTORS_FILE=/run/config/selectors.json`,
-   `TIKTOK_BROWSER_CONCURRENCY=2` (1–4, set the SAME value on the website; total worker capacity must be at least that value), `TIKTOK_PAYMENT_ENABLED=false` initially.
-   Copy `selectors.example.json` privately, inspect the **actual official** page,
-   and configure exact, unambiguous element selectors. Empty fields fail startup.
-   `login_steps` are ordered clicks on official TikTok login/QR buttons. Account
-   and balance selectors must return username and integer balance, not nicknames.
+   `TIKTOK_BROWSER_CONCURRENCY=1` initially (1–4, set the SAME value on the
+   website; total worker capacity must be at least that value), and
+   `TIKTOK_PAYMENT_ENABLED=false`. Copy `selectors.example.json` privately,
+   inspect the **actual official** page, and configure exact, unambiguous
+   selectors. Supply the reviewed JSON as the runtime secret
+   `TIKTOK_SELECTORS_JSON`, or mount it and set `TIKTOK_SELECTORS_FILE`.
+   Empty fields fail startup. `login_steps` are ordered clicks on official
+   TikTok login/QR buttons. Account and balance selectors must return username
+   and integer balance, not nicknames.
 5. Validate two simultaneous consented test accounts/orders with payments OFF.
    On approval in this mode the worker stops to manual; it does not simulate
    success. Validate QR refresh, expiry, cancellation and restart isolation.
-6. Only with separate permission for real charges: configure the worker's private
-   runtime `TIKTOK_CARD_NUMBER`, `TIKTOK_CARD_EXPIRY`, `TIKTOK_CARD_CVV`, and enable
-   `TIKTOK_PAYMENT_ENABLED=true`. Never set these on the website, in JSON config,
-   images, build args, logs, repo or Supabase. Keep worker env files private and
-   outside the repo. Use runtime secrets, not plaintext Docker COPY.
-   If checkout uses a card iframe, explicitly allow its reviewed HTTPS hostname
-   in `TIKTOK_PAYMENT_FRAME_HOSTS` (comma-separated exact hosts). No wildcard.
+6. Only with separate permission for real charges: configure
+   `TIKTOK_CARD_NUMBER`, `TIKTOK_CARD_EXPIRY`, `TIKTOK_CARD_CVV` on the worker
+   Machine's own runtime config, never as app-wide Fly secrets or website env,
+   and enable `TIKTOK_PAYMENT_ENABLED=true`. Never set these in JSON config,
+   images, build args, logs, repo or Supabase. Use runtime secrets, not
+   plaintext Docker COPY. If checkout uses a card iframe, explicitly allow its
+   reviewed HTTPS hostname in `TIKTOK_PAYMENT_FRAME_HOSTS` (comma-separated
+   exact hosts). No wildcard.
 7. Checkout selectors must expose the exact account, integer coin quantity,
    **numeric decimal-point amount only**, ISO currency and unique provider
    transaction receipt. Other formats fail closed. Current supported currencies
@@ -53,8 +58,8 @@ passwords or OTPs into MG Pro. A payment with an unknown result is never retried
    Perform an attended low-value live transaction only with separate permission.
 
 Run worker: `bun install --frozen-lockfile` then `bun run start` from this folder.
-Dockerfile is optional; no docker-compose/Fly settings are changed here. Mount
-selectors read-only and inject secrets at runtime. Disable core dumps; do not
+The root Dockerfile and fly.toml include this worker; never deploy this folder
+as a separate Fly app. Inject secrets at runtime. Disable core dumps; do not
 turn on Playwright tracing, videos, HAR or verbose browser logs.
 
 ## Approval and persistence

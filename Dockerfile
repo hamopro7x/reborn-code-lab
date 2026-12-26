@@ -24,17 +24,29 @@ ENV VITE_SUPABASE_URL=$VITE_SUPABASE_URL \
 
 RUN bun run build:node
 
-FROM node:22-slim AS runtime
+FROM node:22-bookworm-slim AS tiktok-worker
+WORKDIR /app/worker/tiktok-charger
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+COPY worker/tiktok-charger/package.json ./
+RUN npm install --omit=dev --ignore-scripts --package-lock=false \
+    && npx playwright install --with-deps chromium
+COPY worker/tiktok-charger/main.mjs worker/tiktok-charger/browser.mjs worker/tiktok-charger/payment.mjs ./
+
+FROM node:22-bookworm-slim AS runtime
 WORKDIR /app
 ENV NODE_ENV=production \
     PORT=3000 \
     HOST=0.0.0.0 \
     NITRO_PORT=3000 \
-    NITRO_HOST=0.0.0.0
+    NITRO_HOST=0.0.0.0 \
+    PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 
 COPY --from=build /app/.output ./.output
 COPY --from=build /app/scripts/fly-start.mjs ./scripts/fly-start.mjs
 COPY --from=build /app/scripts/bybit-poll.mjs ./scripts/bybit-poll.mjs
+COPY --from=tiktok-worker /app/worker/tiktok-charger ./worker/tiktok-charger
+COPY --from=tiktok-worker /ms-playwright /ms-playwright
+RUN chown -R node:node /app/worker /ms-playwright
 
 EXPOSE 3000
 CMD ["node", "scripts/fly-start.mjs"]

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { load } from "js-yaml";
 
 describe("TikTok worker deployment isolation", () => {
@@ -9,15 +9,26 @@ describe("TikTok worker deployment isolation", () => {
     expect(config.on.push.branches).toBeUndefined();
     expect(config.on).toHaveProperty("workflow_dispatch");
   });
-  it("requires a manual worker deployment and a separate credential", () => {
-    const config = load(readFileSync(".github/workflows/deploy-tiktok-worker.yml", "utf8"));
-    expect(Object.keys(config.on)).toEqual(["workflow_dispatch"]);
-    const steps = config.jobs["deploy-worker"].steps;
-    const validation = steps.find((s) => s.name === "Validate isolated deployment");
-    expect(validation.run).toContain('$WORKER_APP" == "m-hamo"');
-    expect(validation.env.FLY_API_TOKEN).toBe("${{ secrets.FLY_TIKTOK_WORKER_API_TOKEN }}");
-    const deploy = steps.find((s) => s.name === "Deploy worker with payments disabled");
-    expect(deploy["working-directory"]).toBe("worker/tiktok-charger");
-    expect(deploy.run).toContain('--app "$WORKER_APP"');
+
+  it("keeps the browser in m-hamo without exposing it or changing website sizing", () => {
+    const config = readFileSync("fly.toml", "utf8");
+    expect(config).toContain("app = 'm-hamo'");
+    expect(config).toContain("app = 'node scripts/fly-start.mjs'");
+    expect(config).toContain("tiktok-worker = 'node worker/tiktok-charger/main.mjs'");
+    expect(config).toContain("TIKTOK_PAYMENT_ENABLED = 'false'");
+    expect(config).toContain("processes = ['app']");
+    expect(config).toContain("memory = '512mb'");
+    expect(config).toContain("memory = '1gb'");
+    expect(config).toContain("processes = ['tiktok-worker']");
+    expect(existsSync(".github/workflows/deploy-tiktok-worker.yml")).toBe(false);
+    expect(existsSync("worker/tiktok-charger/fly.toml")).toBe(false);
+  });
+
+  it("ships Chromium and the worker in the same root image", () => {
+    const dockerfile = readFileSync("Dockerfile", "utf8");
+    expect(dockerfile).toContain("AS tiktok-worker");
+    expect(dockerfile).toContain("npx playwright install --with-deps chromium");
+    expect(dockerfile).toContain("COPY --from=tiktok-worker /app/worker/tiktok-charger");
+    expect(dockerfile).toContain("COPY --from=tiktok-worker /ms-playwright");
   });
 });

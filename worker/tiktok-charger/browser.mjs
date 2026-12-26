@@ -2,10 +2,15 @@ import { readFile } from 'node:fs/promises';
 import { username, integer, amountMinor } from './payment.mjs';
 const COIN_URL = 'https://www.tiktok.com/coin';
 function isTikTok(url) { const u = new URL(url); return u.protocol === 'https:' && (u.hostname === 'tiktok.com' || u.hostname.endsWith('.tiktok.com')); }
-export async function loadSelectors(path) {
-  const config = JSON.parse(await readFile(path, 'utf8'));
+function validateSelectors(config) {
   for (const name of ['qr', 'username', 'balance', 'challenge']) if (typeof config[name] !== 'string' || !config[name]) throw new Error('missing_selector_' + name);
   return config;
+}
+export async function loadSelectors(path) {
+  return validateSelectors(JSON.parse(await readFile(path, 'utf8')));
+}
+export function selectorsFromJson(raw) {
+  return validateSelectors(JSON.parse(raw));
 }
 export function paymentSelectorsReady(s) {
   return ['coin_input','checkout','summary_username','summary_coins','amount','currency','submit','receipt','card_number','card_expiry','card_cvv'].every((name) => typeof s[name] === 'string' && s[name]);
