@@ -53,6 +53,77 @@ export const startTikTokLink = createServerFn({ method: "POST" }).middleware([re
   return { url: url.toString() };
 });
 
+const SCOPES = "user.info.basic,user.info.profile,user.info.stats,video.list";
+
+// QR linking: the client scans with the TikTok app on their own phone, so nothing
+// opens outside the site and several clients can link at once. The QR session is
+// an encrypted blob bound to the admin, so no server state is needed per QR.
+export const startTikTokQr = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  if (await roleOf(context.supabase, context.userId) !== "admin") throw new Error("الربط للأدمن فقط");
+  const { clientKey } = tiktokCredentials();
+  if (!process.env.TIKTOK_TOKEN_ENCRYPTION_KEY) throw new Error("أكمل إعداد مفتاح تشفير TikTok على الخادم أولاً");
+  const { randomToken, encrypt } = await import("@/lib/tiktok/crypto.server");
+  const { withClientTicket } = await import("@/lib/tiktok/qr-rules");
+  const ticket = randomToken(24);
+  let json: any;
+  try {
+    const res = await fetch(API + "/v2/oauth/get_qrcode/", {
+      method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal: AbortSignal.timeout(15_000),
+      body: new URLSearchParams({ client_key: clientKey, scope: SCOPES, state: randomToken(16) }),
+    });
+    json = await res.json();
+  } catch { throw new Error("تعذر الوصول إلى TikTok؛ حاول مرة أخرى"); }
+  const body = json?.data ?? json;
+  if (!body?.scan_qrcode_url || !body?.token) {
+    console.error("TikTok get_qrcode rejected:", String(json?.error ?? "").slice(0, 60), String(json?.log_id ?? "").slice(0, 50), String(json?.error_description ?? "").slice(0, 180));
+    throw new Error("TikTok رفض إنشاء كود الربط" + (typeof json?.error === "string" ? " (" + json.error.replace(/[^a-zA-Z0-9_.-]/g, "").slice(0, 40) + ")" : ""));
+  }
+  const expiresAt = Date.now() + 10 * 60_000;
+  return {
+    qrUrl: withClientTicket(String(body.scan_qrcode_url), ticket),
+    session: encrypt(JSON.stringify({ t: String(body.token), k: ticket, u: context.userId, e: expiresAt })),
+  };
+});
+
+export const checkTikTokQr = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((i: unknown) => z.object({ session: z.string().min(10).max(4000) }).parse(i))
+  .handler(async ({ data, context }): Promise<{ status: "wait" | "scanned" | "expired" | "linked" | "failed"; name?: string; message?: string }> => {
+    if (await roleOf(context.supabase, context.userId) !== "admin") throw new Error("الربط للأدمن فقط");
+    const { decrypt } = await import("@/lib/tiktok/crypto.server");
+    const { qrStep, parseQrRedirect } = await import("@/lib/tiktok/qr-rules");
+    let s: { t: string; k: string; u: string; e: number };
+    try { s = JSON.parse(decrypt(data.session)); } catch { return { status: "failed", message: "كود الربط غير صالح" }; }
+    if (s.u !== context.userId) return { status: "failed", message: "كود الربط غير صالح" };
+    if (!(s.e > Date.now())) return { status: "expired" };
+    const { clientKey, clientSecret } = tiktokCredentials();
+    let json: any;
+    try {
+      const res = await fetch(API + "/v2/oauth/check_qrcode/", {
+        method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal: AbortSignal.timeout(10_000),
+        body: new URLSearchParams({ client_key: clientKey, client_secret: clientSecret, token: s.t }),
+      });
+      json = await res.json();
+    } catch { return { status: "wait" }; }
+    const reply = json?.data ?? json;
+    const step = qrStep(reply, s.k);
+    if (step === "wait" || step === "scanned" || step === "expired") return { status: step };
+    if (step === "failed") {
+      console.error("TikTok check_qrcode failed:", String(reply?.error ?? reply?.status ?? "").slice(0, 60), String(json?.log_id ?? "").slice(0, 50));
+      return { status: "failed", message: "تعذر إكمال الربط من TikTok" };
+    }
+    const parsed = parseQrRedirect(String(reply?.redirect_uri ?? reply?.code ?? ""));
+    if (!parsed) return { status: "failed", message: "TikTok لم يرجع كود الموافقة" };
+    try {
+      const { linkTikTokByCode } = await import("@/lib/tiktok/link.server");
+      const linked = await linkTikTokByCode({ code: parsed.code, redirectUri: parsed.redirectBase ?? REDIRECT(), clientKey, clientSecret, userId: context.userId });
+      return { status: "linked", name: linked.displayName };
+    } catch (error: any) {
+      const stage = String(error?.message ?? "unknown").replace(/[^a-zA-Z0-9_.:-]/g, "").slice(0, 80);
+      console.error("TikTok QR link failed:", stage);
+      return { status: "failed", message: "فشل ربط TikTok في المرحلة: " + stage };
+    }
+  });
+
 async function tokenFor(account: any, secret: any, admin: any) {
   const { decrypt, encrypt } = await import("@/lib/tiktok/crypto.server");
   if (Date.parse(secret.access_expires_at) > Date.now() + 60_000) return decrypt(secret.access_token_ciphertext);

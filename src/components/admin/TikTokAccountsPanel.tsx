@@ -1,11 +1,12 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { AlertTriangle, ExternalLink, LockKeyhole, ShieldCheck, Video, RefreshCw, Unlink, Users, Heart, Eye, MessageCircle, Share2, Loader2 } from "lucide-react";
+import { AlertTriangle, ExternalLink, QrCode, LockKeyhole, ShieldCheck, Video, RefreshCw, Unlink, Users, Heart, Eye, MessageCircle, Share2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { TikTokQrLink } from "./TikTokQrLink";
 import { startTikTokLink, listTikTokAccounts, getTikTokAccountData, unlinkTikTokAccount } from "@/lib/tiktok.functions";
 
 type Account = { id: string; open_id: string; display_name: string; avatar_url: string | null; profile_url: string | null; bio_description: string | null; scope: string; linked_at: string };
@@ -13,6 +14,8 @@ type VideoItem = { id: string; title?: string; video_description?: string; durat
 
 export function TikTokAccountsPanel({ isAdmin }: { isAdmin: boolean }) {
   const qc = useQueryClient();
+  const [qrOpen, setQrOpen] = useState(false);
+  const refreshAccounts = useCallback(() => { void qc.invalidateQueries({ queryKey: ["mgpro-tiktok-accounts"] }); }, [qc]);
   const [selected, setSelected] = useState<string | null>(null);
   const [details, setDetails] = useState<Record<string, { profile: any; videos: VideoItem[]; videosPermissionAvailable?: boolean }>>({});
   const accounts = useQuery({ queryKey: ["mgpro-tiktok-accounts"], queryFn: listTikTokAccounts, staleTime: 20_000 });
@@ -32,7 +35,8 @@ export function TikTokAccountsPanel({ isAdmin }: { isAdmin: boolean }) {
       </div>
       {isAdmin && <Card><CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
         <div className="flex items-center gap-2"><LockKeyhole className="size-5 text-muted-foreground" /><div><p className="font-semibold">إدارة الربط</p><p className="text-xs text-muted-foreground">مفاتيح التطبيق والتشفير محفوظة في أسرار الخادم فقط.</p></div></div>
-        <Button onClick={() => link.mutate()} disabled={link.isPending}><ExternalLink className="ml-2 size-4" />{link.isPending ? "جارٍ التحويل..." : "ربط حساب TikTok"}</Button>
+        <div className="flex flex-wrap gap-2"><Button onClick={() => setQrOpen(true)}><QrCode className="ml-2 size-4" />ربط حساب TikTok</Button><Button variant="ghost" size="sm" onClick={() => link.mutate()} disabled={link.isPending}><ExternalLink className="ml-1 size-4" />{link.isPending ? "جارٍ التحويل..." : "من المتصفح"}</Button></div>
+        <TikTokQrLink open={qrOpen} onOpenChange={setQrOpen} onLinked={refreshAccounts} />
       </CardContent></Card>}
       {accounts.isLoading ? <div className="flex items-center justify-center gap-2 p-8 text-muted-foreground"><Loader2 className="size-4 animate-spin" /> جاري تحميل الحسابات...</div>
       : accounts.isError ? <Card><CardContent className="p-5 text-sm text-destructive">تعذر تحميل الحسابات. حدّث الصفحة وحاول مرة أخرى.</CardContent></Card>
