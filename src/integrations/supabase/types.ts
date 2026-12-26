@@ -2590,6 +2590,78 @@ export type Database = {
         }
         Relationships: []
       }
+      tiktok_browser_sessions: {
+        Row: {
+          approved_at: string | null
+          approved_by: string | null
+          balance: number | null
+          claim_token: string | null
+          coins: number | null
+          created_at: string
+          currency: string | null
+          expires_at: string
+          generation: string
+          id: string
+          lease_until: string | null
+          max_minor: number | null
+          order_id: string
+          qr_image: string | null
+          receipt: string | null
+          status: string
+          updated_at: string
+          username: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          approved_at?: string | null
+          approved_by?: string | null
+          balance?: number | null
+          claim_token?: string | null
+          coins?: number | null
+          created_at?: string
+          currency?: string | null
+          expires_at?: string
+          generation?: string
+          id?: string
+          lease_until?: string | null
+          max_minor?: number | null
+          order_id: string
+          qr_image?: string | null
+          receipt?: string | null
+          status?: string
+          updated_at?: string
+          username?: string | null
+        }
+        Update: {
+          approved_at?: string | null
+          approved_by?: string | null
+          balance?: number | null
+          claim_token?: string | null
+          coins?: number | null
+          created_at?: string
+          currency?: string | null
+          expires_at?: string
+          generation?: string
+          id?: string
+          lease_until?: string | null
+          max_minor?: number | null
+          order_id?: string
+          qr_image?: string | null
+          receipt?: string | null
+          status?: string
+          updated_at?: string
+          username?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tiktok_browser_sessions_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       tiktok_jobs: {
         Row: {
           amount_egp: number
@@ -3569,6 +3641,33 @@ export type Database = {
       staff_chat_upload_ready: {
         Args: { p_id: string; p_user: string }
         Returns: undefined
+      }
+      tiktok_browser_approve: {
+        Args: {
+          p_coins: number
+          p_currency: string
+          p_generation: string
+          p_max: number
+          p_order: string
+          p_user: string
+          p_username: string
+        }
+        Returns: undefined
+      }
+      tiktok_browser_claim: { Args: Record<PropertyKey, never>; Returns: Json }
+      tiktok_browser_report: {
+        Args: {
+          p_claim: string
+          p_data?: Json
+          p_event: string
+          p_generation: string
+          p_id: string
+        }
+        Returns: Json
+      }
+      tiktok_browser_start: {
+        Args: { p_capacity?: number; p_order: string }
+        Returns: string
       }
       tiktok_finish_order_link: {
         Args: { p_account_id: string; p_state_hash: string }
