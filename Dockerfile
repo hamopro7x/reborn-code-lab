@@ -30,7 +30,7 @@ ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 COPY worker/tiktok-charger/package.json ./
 RUN npm install --omit=dev --ignore-scripts --package-lock=false \
     && npx playwright install --with-deps chromium
-COPY worker/tiktok-charger/main.mjs worker/tiktok-charger/browser.mjs worker/tiktok-charger/payment.mjs ./
+COPY worker/tiktok-charger/main.mjs worker/tiktok-charger/browser.mjs worker/tiktok-charger/payment.mjs worker/tiktok-charger/selectors.example.json ./
 
 FROM node:22-bookworm-slim AS runtime
 WORKDIR /app

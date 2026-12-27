@@ -1,20 +1,40 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { selectorsFromJson } from './browser.mjs';
+import { selectorsFromJson, paymentSelectorsReady } from './browser.mjs';
 
-const valid = { qr: '#qr', username: '#user', balance: '#balance', challenge: '#challenge' };
+const validReadOnly = {
+  qr: '#qr',
+  username: '#user',
+  balance: '#balance',
+  challenge: '',
+};
 
-test('selectorsFromJson accepts reviewed complete selectors', () => {
-  assert.equal(selectorsFromJson(JSON.stringify(valid)).qr, '#qr');
+test('selectorsFromJson accepts confirmed read-only selectors with challenge unset', () => {
+  const selectors = selectorsFromJson(JSON.stringify(validReadOnly));
+  assert.equal(selectors.username, '#user');
+  assert.equal(selectors.balance, '#balance');
+  assert.equal(selectors.challenge, '');
 });
 
-test('selectorsFromJson fails closed on missing required selectors', () => {
+test('selectorsFromJson fails closed when a required read-only selector is missing', () => {
   assert.throws(() => selectorsFromJson('{}'), /missing_selector_qr/);
 });
 
-test('template keeps unverified account selectors empty so the worker fails closed', async () => {
-  const { readFile } = await import('node:fs/promises');
-  const raw = await readFile(new URL('./selectors.example.json', import.meta.url), 'utf8');
-  assert.equal(JSON.parse(raw).qr, '[data-e2e="qr-code"] canvas');
-  assert.throws(() => selectorsFromJson(raw), /missing_selector_username/);
+test('payment readiness requires a reviewed challenge selector and every checkout selector', () => {
+  const paymentSelectors = {
+    challenge: '#challenge',
+    coin_input: '#coin-input',
+    checkout: '#checkout',
+    summary_username: '#summary-user',
+    summary_coins: '#summary-coins',
+    amount: '#amount',
+    currency: '#currency',
+    submit: '#submit',
+    receipt: '#receipt',
+    card_number: '#card-number',
+    card_expiry: '#card-expiry',
+    card_cvv: '#card-cvv',
+  };
+  assert.equal(paymentSelectorsReady({ ...paymentSelectors, challenge: '' }), false);
+  assert.equal(paymentSelectorsReady(paymentSelectors), true);
 });

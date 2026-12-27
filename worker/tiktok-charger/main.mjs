@@ -23,7 +23,7 @@ const token = env['TIKTOK_WORKER_TOKEN'];
 if (!token || token.length < 32) throw new Error('worker_token_required');
 const selectors = env['TIKTOK_SELECTORS_JSON']
   ? selectorsFromJson(env['TIKTOK_SELECTORS_JSON'])
-  : await loadSelectors(env['TIKTOK_SELECTORS_FILE'] ?? './selectors.json');
+  : await loadSelectors(env['TIKTOK_SELECTORS_FILE'] ?? new URL('./selectors.example.json', import.meta.url));
 const paymentsEnabled = env['TIKTOK_PAYMENT_ENABLED'] === 'true';
 if (paymentsEnabled && (!paymentSelectorsReady(selectors) || !['TIKTOK_CARD_NUMBER','TIKTOK_CARD_EXPIRY','TIKTOK_CARD_CVV'].every((k) => env[k]))) throw new Error('payment_configuration_incomplete');
 const capacity = Math.min(4, Math.max(1, Number(env['TIKTOK_BROWSER_CONCURRENCY'] ?? 2) || 2));
