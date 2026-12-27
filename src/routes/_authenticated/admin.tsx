@@ -56,6 +56,7 @@ import { GmailInbox, MailNotifier } from "@/components/admin/GmailInbox";
 import { StaffChat } from "@/components/admin/StaffChat";
 import { TikTokAccountsPanel } from "@/components/admin/TikTokAccountsPanel";
 import { TikTokRechargeButton } from "@/components/admin/TikTokRechargeButton";
+import { isTikTokPaymentVerified } from "@/lib/tiktok/order-rules";
 import { staffOrderTikTokLinks } from "@/lib/tiktok-orders.functions";
 import { TikTokBrowserCharge } from "@/components/admin/TikTokBrowserCharge";
 import { getStaffTikTokBrowserSessions } from "@/lib/tiktok-browser.functions";
@@ -1152,7 +1153,13 @@ function OrdersTab({ isAdmin }: { isAdmin: boolean }) {
                 <p className="text-sm font-bold">حساب TikTok للشحن: {link.account.display_name}</p>
                 <p className="text-xs text-muted-foreground">راجع إثبات الدفع قبل الشحن. تسجيل العميل هنا مش تسجيل دخول على صفحة دفع TikTok.</p>
                 <div className="flex flex-wrap gap-2 items-center">
-                  {link.account.id ? <TikTokRechargeButton accountName={link.account.display_name} /> : <span className="text-xs text-muted-foreground">تم فصل الحساب؛ الاسم محفوظ لتاريخ الطلب.</span>}
+                  {!link.account.id ? (
+                    <span className="text-xs text-muted-foreground">تم فصل الحساب؛ الاسم محفوظ لتاريخ الطلب.</span>
+                  ) : isTikTokPaymentVerified(o) ? (
+                    <TikTokRechargeButton accountName={link.account.display_name} />
+                  ) : (
+                    <span className="text-xs text-muted-foreground">الشحن متاح بعد تأكيد دفع الطلب.</span>
+                  )}
                   <Link to="/order/$code" params={{ code: o.order_code }} className="text-xs text-primary">صفحة طلب العميل</Link>
                 </div>
               </div>;

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { canLinkTikTokOrder, ownsTikTokOrder } from "./order-rules";
+import { canLinkTikTokOrder, isTikTokPaymentVerified, ownsTikTokOrder } from "./order-rules";
 
 describe("customer TikTok recharge rules", () => {
   it("allows sign-in immediately after proof, before admin review", () => {
@@ -12,6 +12,14 @@ describe("customer TikTok recharge rules", () => {
   it("keeps linking available during fulfillment, not after completion or rejection", () => {
     expect(canLinkTikTokOrder({ status: "confirmed", payment_screenshot: "proof" }, true)).toBe(true);
     for (const status of ["completed", "cancelled", "rejected"]) expect(canLinkTikTokOrder({ status, payment_screenshot: "proof" }, true)).toBe(false);
+  });
+  it("opens recharge only after the payment has been verified, never on the receipt alone", () => {
+    expect(isTikTokPaymentVerified({ status: "pending_payment" })).toBe(false);
+    expect(isTikTokPaymentVerified({ status: "awaiting_confirmation" })).toBe(false);
+    expect(isTikTokPaymentVerified({ status: "confirmed" })).toBe(true);
+    expect(isTikTokPaymentVerified({ status: "completed" })).toBe(true);
+    expect(isTikTokPaymentVerified({ status: "cancelled" })).toBe(false);
+    expect(isTikTokPaymentVerified({ status: "rejected" })).toBe(false);
   });
   it("does not require TikTok for unrelated products", () => {
     expect(canLinkTikTokOrder({ status: "awaiting_confirmation", payment_screenshot: "proof" }, false)).toBe(false);
