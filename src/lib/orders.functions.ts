@@ -151,7 +151,7 @@ export const attachOrderScreenshot = createServerFn({ method: "POST" })
       .maybeSingle();
     if (error || !order) throw new Error("Order not found");
     if (order.status === "awaiting_confirmation" && order.payment_screenshot) {
-      return { path: null, token: null, already_submitted: true };
+      return { ok: true, already_submitted: true };
     }
     if (order.status !== "pending_payment") {
       throw new Error("Order is not awaiting payment proof");
@@ -183,10 +183,13 @@ export const signScreenshotUpload = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: order, error } = await supabaseAdmin
       .from("orders")
-      .select("id, status")
+      .select("id, status, payment_screenshot")
       .eq("order_code", data.order_code)
       .maybeSingle();
     if (error || !order) throw new Error("Order not found");
+    if (order.status === "awaiting_confirmation" && order.payment_screenshot) {
+      return { path: null, token: null, signedUrl: null, already_submitted: true };
+    }
     if (order.status !== "pending_payment") {
       throw new Error("Order is not awaiting payment proof");
     }
