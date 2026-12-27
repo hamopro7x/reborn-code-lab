@@ -9,6 +9,7 @@ import { CheckCircle2, Copy, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
 import { useEffect, useState } from "react";
 import { TikTokOrderLogin } from "@/components/site/TikTokOrderLogin";
+import { TikTokBrowserSession } from "@/components/site/TikTokBrowserSession";
 
 export const Route = createFileRoute("/order/$code")({
   validateSearch: (search: Record<string, unknown>): { tiktok?: string } => ({ tiktok: typeof search.tiktok === "string" ? search.tiktok : undefined }),
@@ -136,7 +137,11 @@ function OrderPage() {
               </a>
             )}
 
-            {o.is_tiktok_recharge && <TikTokOrderLogin orderCode={code} orderStatus={o.status} />}
+            {o.is_tiktok_recharge && (
+              <TikTokBrowserSession orderCode={code}>
+                <TikTokOrderLogin orderCode={code} orderStatus={o.status} />
+              </TikTokBrowserSession>
+            )}
 
             <div className="text-center mt-6">
               <Link to="/shop" className="text-primary text-sm">متابعة التسوق</Link>
