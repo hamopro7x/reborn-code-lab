@@ -1,12 +1,12 @@
 {
-  "_notice": "Configuration template. Only login_steps and qr were verified on the Fly Frankfurt worker on 26 Dec 2026 without any account: TikTok draws the QR on a canvas (not an image) inside [data-e2e=\"qr-code\"]. Every other selector is still empty and unverified, so the worker fails closed until an attended real-account calibration fills them. Never point qr to the full page or use a success selector for receipt.",
+  "_notice": "Read-only starter configuration. QR, username and balance selectors were observed on the official TikTok coin page. The challenge selector is intentionally empty and payment selectors are intentionally blank. This configuration is for QR/account/balance inspection with TIKTOK_PAYMENT_ENABLED=false only. A challenge is never solved or bypassed. Real payment mode must remain disabled until a challenge selector and every checkout selector are reviewed against the live provider page.",
   "login_steps": [
     "role=button[name=\"Log in\"] >> nth=0",
     "role=link[name=\"Use QR code\"]"
   ],
   "qr": "[data-e2e=\"qr-code\"] canvas",
-  "username": "",
-  "balance": "",
+  "username": "[data-e2e=\"wallet-user-name\"]",
+  "balance": "[data-e2e=\"wallet-coins-balance\"]",
   "challenge": "",
   "coin_input": "",
   "checkout": "",
