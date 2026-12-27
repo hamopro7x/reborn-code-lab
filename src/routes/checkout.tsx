@@ -234,13 +234,27 @@ function CheckoutPage() {
     setUploading(true);
     try {
       const ext = (screenshotFile.name.split(".").pop() || "png").toLowerCase().replace(/[^a-z0-9]/g, "") || "png";
-      const { path, token } = await signUploadFn({ data: { order_code: orderCode, ext } });
+      const upload = await signUploadFn({ data: { order_code: orderCode, ext } });
+      if (upload.already_submitted) {
+        toast.info("إثبات الدفع تم إرساله بالفعل، جاري فتح تفاصيل الطلب");
+        clear();
+        setStep("info");
+        setOrderCode("");
+        setSelectedPayment(null);
+        navigate({ to: "/order/$code", params: { code: orderCode } });
+        return;
+      }
+      const { path, token } = upload;
+      if (!path || !token) throw new Error("تعذر تجهيز رفع إثبات الدفع");
       const { error: upErr } = await supabase.storage
         .from("payment-screenshots")
         .uploadToSignedUrl(path, token, screenshotFile, { contentType: screenshotFile.type || undefined });
       if (upErr) throw upErr;
       await attachScreenshotFn({ data: { order_code: orderCode, screenshot_path: path } });
       clear();
+      setStep("info");
+      setOrderCode("");
+      setSelectedPayment(null);
       navigate({ to: "/order/$code", params: { code: orderCode } });
     } catch (e: any) {
       toast.error("فشل الرفع: " + e.message);
