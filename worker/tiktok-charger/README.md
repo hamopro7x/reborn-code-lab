@@ -32,13 +32,13 @@ passwords or OTPs into MG Pro. A payment with an unknown result is never retried
 4. Worker runtime: `MGPRO_SITE_URL=https://mag-pro1.com`,
    `TIKTOK_BROWSER_CONCURRENCY=1` initially (1–4, set the SAME value on the
    website; total worker capacity must be at least that value), and
-   `TIKTOK_PAYMENT_ENABLED=false`. Copy `selectors.example.json` privately,
-   inspect the **actual official** page, and configure exact, unambiguous
-   selectors. Supply the reviewed JSON as the runtime secret
-   `TIKTOK_SELECTORS_JSON`, or mount it and set `TIKTOK_SELECTORS_FILE`.
-   Empty fields fail startup. `login_steps` are ordered clicks on official
-   TikTok login/QR buttons. Account and balance selectors must return username
-   and integer balance, not nicknames.
+   `TIKTOK_PAYMENT_ENABLED=false`. The bundled `selectors.example.json` is the default selector file. It contains
+   the QR locator and the username/balance locators observed on the official
+   coin page. Its challenge selector and payment selectors intentionally remain
+   blank for read-only validation. A challenge is never solved or bypassed.
+   Payment mode remains blocked until a reviewed challenge selector and every
+   checkout selector are supplied. Override selectors only with a reviewed
+   `TIKTOK_SELECTORS_JSON` or `TIKTOK_SELECTORS_FILE`.
 5. Validate two simultaneous consented test accounts/orders with payments OFF.
    On approval in this mode the worker stops to manual; it does not simulate
    success. Validate QR refresh, expiry, cancellation and restart isolation.
@@ -63,8 +63,8 @@ launching Chromium or taking jobs, and shuts down cleanly on SIGTERM. This lets
 the same-app Machine be inspected before enabling customer sessions. The runtime
 image installs Chromium's shared-library dependencies as well as its binaries;
 dependencies installed in the intermediate build stage alone do not reach runtime.
-The root Dockerfile and fly.toml include this worker; never deploy this folder
-as a separate Fly app. Inject secrets at runtime. Disable core dumps; do not
+The root Dockerfile includes the bundled selector template with the worker;
+never deploy this folder as a separate Fly app. Inject secrets at runtime. Disable core dumps; do not
 turn on Playwright tracing, videos, HAR or verbose browser logs.
 
 ## Approval and persistence
