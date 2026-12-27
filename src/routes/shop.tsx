@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Header } from "@/components/site/Header";
 import { Footer } from "@/components/site/Footer";
 import { ProductCard } from "@/components/site/ProductCard";
+import { TikTokStoreLogin } from "@/components/site/TikTokStoreLogin";
 import { Input } from "@/components/ui/input";
 import { Search } from "lucide-react";
 
@@ -60,6 +61,7 @@ function Shop() {
     <div className="min-h-screen flex flex-col">
       <Header />
       <main className="flex-1 container mx-auto px-2 md:px-4 py-8">
+        <TikTokStoreLogin />
         <div className="mb-6 flex gap-3 flex-col md:flex-row">
           <div className="relative w-full md:w-1/4">
             <Search className="absolute right-3 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
