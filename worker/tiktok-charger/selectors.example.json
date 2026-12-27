@@ -7,7 +7,7 @@
   "qr": "[data-e2e=\"qr-code\"] canvas",
   "username": "[data-e2e=\"wallet-user-name\"]",
   "balance": "[data-e2e=\"wallet-coins-balance\"]",
-  "challenge": "iframe[src*=\\"captcha\\"], [data-e2e*=\\"captcha\\"], [data-testid*=\\"captcha\\"], [class*=\\"captcha\\"], [id*=\\"captcha\\"], [data-e2e*=\\"verify\\"], [data-testid*=\\"verify\\"]",
+  "challenge": "iframe[src*=captcha], [data-e2e*=captcha], [data-testid*=captcha], [class*=captcha], [id*=captcha], [data-e2e*=verify], [data-testid*=verify]",
   "coin_input": "",
   "checkout": "",
   "summary_username": "",
