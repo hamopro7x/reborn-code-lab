@@ -8,13 +8,14 @@ order. The site receives only a cropped QR, username, observed balance and statu
 no TikTok cookies, passwords or card fields. The existing OAuth flow stays intact
 until the owner separately enables this path.
 
-**Not verified against live TikTok.** TikTok DOM, regional checkout, card frames,
-receipt format and challenges require attended validation from the actual server.
-There are no guessed production selectors and no promise this works in every
-region. A CAPTCHA, extra login verification, unexpected page, unreadable balance,
-price/account mismatch or payment challenge stops the worker. No CAPTCHA solver,
-stealth login, password/OTP proxy or bypass is included. Customers never enter
-passwords or OTPs into MG Pro. A payment with an unknown result is never retried.
+**Not verified for live automation or charging.** The username and balance
+selectors were observed on the official coin page, but live worker login, QR
+handoff, challenge behavior, regional checkout, card frames and receipt format
+still need attended validation. The starter template leaves challenge and
+payment selectors blank for read-only testing only. The worker never solves or
+bypasses CAPTCHA or other verification; an unexpected state must be handled by
+the account owner on TikTok. No password/OTP proxy or stealth login is included.
+A payment with an unknown result is never retried.
 
 ## Deployment gates — no automatic production changes
 
