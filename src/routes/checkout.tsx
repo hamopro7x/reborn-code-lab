@@ -5,7 +5,8 @@ import { useState, useMemo } from "react";
 import { useUiState } from "@/lib/ui-state";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
-import { createPublicOrder, attachOrderScreenshot, signScreenshotUpload } from "@/lib/orders.functions";
+import { createPublicOrder, attachOrderScreenshot, signScreenshotUpload, getOrderByCode } from "@/lib/orders.functions";
+import { submitCheckoutProof } from "@/lib/checkout-proof";
 import { listPublicPaymentMethods, getPublicPaymentDetails } from "@/lib/payments.functions";
 import { getCachedFingerprint } from "@/lib/device-session";
 import { Header } from "@/components/site/Header";
@@ -146,6 +147,7 @@ function CheckoutPage() {
   const createOrderFn = useServerFn(createPublicOrder);
   const attachScreenshotFn = useServerFn(attachOrderScreenshot);
   const signUploadFn = useServerFn(signScreenshotUpload);
+  const getOrderFn = useServerFn(getOrderByCode);
   const listPaymentsFn = useServerFn(listPublicPaymentMethods);
   const paymentDetailsFn = useServerFn(getPublicPaymentDetails);
   const [step, setStep] = useUiState<CheckoutStep>("checkout", "step", "info");
@@ -230,17 +232,26 @@ function CheckoutPage() {
   }
 
   async function uploadScreenshot() {
-    if (!screenshotFile || !orderCode) return;
+    if (!screenshotFile || !orderCode || uploading) return;
     setUploading(true);
     try {
-      const ext = (screenshotFile.name.split(".").pop() || "png").toLowerCase().replace(/[^a-z0-9]/g, "") || "png";
-      const { path, token } = await signUploadFn({ data: { order_code: orderCode, ext } });
-      const { error: upErr } = await supabase.storage
-        .from("payment-screenshots")
-        .uploadToSignedUrl(path, token, screenshotFile, { contentType: screenshotFile.type || undefined });
-      if (upErr) throw upErr;
-      await attachScreenshotFn({ data: { order_code: orderCode, screenshot_path: path } });
-      clear();
+      const outcome = await submitCheckoutProof(
+        () => getOrderFn({ data: { order_code: orderCode } }),
+        async () => {
+          const ext = (screenshotFile.name.split(".").pop() || "png").toLowerCase().replace(/[^a-z0-9]/g, "") || "png";
+          const { path, token } = await signUploadFn({ data: { order_code: orderCode, ext } });
+          const { error: upErr } = await supabase.storage
+            .from("payment-screenshots")
+            .uploadToSignedUrl(path, token, screenshotFile, { contentType: screenshotFile.type || undefined });
+          if (upErr) throw upErr;
+          await attachScreenshotFn({ data: { order_code: orderCode, screenshot_path: path } });
+        },
+      );
+      if (outcome === "submitted") clear();
+      else toast.info("حالة الطلب اتحدثت بالفعل؛ هنفتح لك صفحة متابعة الطلب بدل رفع الإيصال تاني.");
+      setStep("info");
+      setOrderCode("");
+      setScreenshotFile(null);
       navigate({ to: "/order/$code", params: { code: orderCode } });
     } catch (e: any) {
       toast.error("فشل الرفع: " + e.message);
