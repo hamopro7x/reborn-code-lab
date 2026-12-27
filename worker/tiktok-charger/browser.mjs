@@ -3,7 +3,8 @@ import { username, integer, amountMinor } from './payment.mjs';
 const COIN_URL = 'https://www.tiktok.com/coin';
 function isTikTok(url) { const u = new URL(url); return u.protocol === 'https:' && (u.hostname === 'tiktok.com' || u.hostname.endsWith('.tiktok.com')); }
 function validateSelectors(config) {
-  for (const name of ['qr', 'username', 'balance', 'challenge']) if (typeof config[name] !== 'string' || !config[name]) throw new Error('missing_selector_' + name);
+  for (const name of ['qr', 'username', 'balance']) if (typeof config[name] !== 'string' || !config[name]) throw new Error('missing_selector_' + name);
+  if (config.challenge !== undefined && typeof config.challenge !== 'string') throw new Error('invalid_selector_challenge');
   return config;
 }
 export async function loadSelectors(path) {
@@ -13,7 +14,7 @@ export function selectorsFromJson(raw) {
   return validateSelectors(JSON.parse(raw));
 }
 export function paymentSelectorsReady(s) {
-  return ['coin_input','checkout','summary_username','summary_coins','amount','currency','submit','receipt','card_number','card_expiry','card_cvv'].every((name) => typeof s[name] === 'string' && s[name]);
+  return ['challenge','coin_input','checkout','summary_username','summary_coins','amount','currency','submit','receipt','card_number','card_expiry','card_cvv'].every((name) => typeof s[name] === 'string' && s[name]);
 }
 export class TikTokBrowser {
   constructor(page, selectors, env) { this.page = page; this.s = selectors; this.env = env; }
@@ -29,7 +30,7 @@ export class TikTokBrowser {
   }
   async snapshot() {
     await this.checkOrigin();
-    if (await this.page.locator(this.s.challenge).isVisible()) return { challenge: true };
+    if (this.s.challenge && await this.page.locator(this.s.challenge).isVisible()) return { challenge: true };
     if (await this.page.locator(this.s.username).isVisible() && await this.page.locator(this.s.balance).isVisible()) return {
       account: { username: username(await this.page.locator(this.s.username).innerText()), balance: integer(await this.page.locator(this.s.balance).innerText()) },
     };
@@ -47,7 +48,7 @@ export class TikTokBrowser {
   }
   async quote() {
     await this.checkOrigin();
-    if (await this.page.locator(this.s.challenge).isVisible()) throw new Error('challenge_required');
+    if (!this.s.challenge || await this.page.locator(this.s.challenge).isVisible()) throw new Error('challenge_selector_required_or_challenge_present');
     return {
       username: username(await this.page.locator(this.s.summary_username).innerText()),
       coins: integer(await this.page.locator(this.s.summary_coins).innerText()),
