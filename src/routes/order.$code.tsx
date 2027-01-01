@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { CheckCircle2, Copy, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
 import { useEffect, useState } from "react";
-import { TikTokBrowserSession } from "@/components/site/TikTokBrowserSession";
+import { TikTokOrderQrLogin } from "@/components/site/TikTokOrderQrLogin";
 
 export const Route = createFileRoute("/order/$code")({
   validateSearch: (search: Record<string, unknown>): { tiktok?: string } => ({ tiktok: typeof search.tiktok === "string" ? search.tiktok : undefined }),
@@ -137,7 +137,7 @@ function OrderPage() {
             )}
 
             {o.is_tiktok_recharge && (
-              <TikTokBrowserSession orderCode={code} />
+              <TikTokOrderQrLogin orderCode={code} />
             )}
 
             <div className="text-center mt-6">
