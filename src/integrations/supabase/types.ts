@@ -2554,6 +2554,9 @@ export type Database = {
         Row: {
           avatar_url: string | null
           bio_description: string | null
+          coin_balance: number | null
+          coin_balance_checked_at: string | null
+          coin_balance_username: string | null
           display_name: string
           id: string
           linked_at: string
@@ -2567,6 +2570,9 @@ export type Database = {
         Insert: {
           avatar_url?: string | null
           bio_description?: string | null
+          coin_balance?: number | null
+          coin_balance_checked_at?: string | null
+          coin_balance_username?: string | null
           display_name: string
           id?: string
           linked_at?: string
@@ -2579,6 +2585,9 @@ export type Database = {
         Update: {
           avatar_url?: string | null
           bio_description?: string | null
+          coin_balance?: number | null
+          coin_balance_checked_at?: string | null
+          coin_balance_username?: string | null
           display_name?: string
           id?: string
           linked_at?: string
@@ -2592,6 +2601,7 @@ export type Database = {
       }
       tiktok_browser_sessions: {
         Row: {
+          account_id: string | null
           approved_at: string | null
           approved_by: string | null
           balance: number | null
@@ -2604,7 +2614,7 @@ export type Database = {
           id: string
           lease_until: string | null
           max_minor: number | null
-          order_id: string
+          order_id: string | null
           qr_image: string | null
           receipt: string | null
           status: string
@@ -2613,6 +2623,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          account_id?: string | null
           approved_at?: string | null
           approved_by?: string | null
           balance?: number | null
@@ -2625,7 +2636,7 @@ export type Database = {
           id?: string
           lease_until?: string | null
           max_minor?: number | null
-          order_id: string
+          order_id?: string | null
           qr_image?: string | null
           receipt?: string | null
           status?: string
@@ -2633,6 +2644,7 @@ export type Database = {
           username?: string | null
         }
         Update: {
+          account_id?: string | null
           approved_at?: string | null
           approved_by?: string | null
           balance?: number | null
@@ -2645,7 +2657,7 @@ export type Database = {
           id?: string
           lease_until?: string | null
           max_minor?: number | null
-          order_id?: string
+          order_id?: string | null
           qr_image?: string | null
           receipt?: string | null
           status?: string
@@ -2653,6 +2665,13 @@ export type Database = {
           username?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "tiktok_browser_sessions_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "tiktok_accounts"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "tiktok_browser_sessions_order_id_fkey"
             columns: ["order_id"]
@@ -3652,6 +3671,18 @@ export type Database = {
       staff_chat_upload_ready: {
         Args: { p_id: string; p_user: string }
         Returns: undefined
+      }
+      tiktok_account_balance_cancel: {
+        Args: { p_account: string; p_generation: string; p_user: string }
+        Returns: undefined
+      }
+      tiktok_account_balance_confirm: {
+        Args: { p_account: string; p_generation: string; p_user: string }
+        Returns: undefined
+      }
+      tiktok_account_balance_start: {
+        Args: { p_account: string; p_capacity?: number; p_user: string }
+        Returns: string
       }
       tiktok_browser_approve: {
         Args: {
