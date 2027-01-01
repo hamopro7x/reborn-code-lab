@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { getStoreTikTokAccount, startStoreTikTokLogin, checkStoreTikTokLogin } from "@/lib/tiktok-store.functions";
+import { TikTokQrWait } from "./TikTokQrWait";
 
 export function TikTokStoreLogin() {
   const [open, setOpen] = useState(false);
@@ -66,6 +67,7 @@ function StoreQr() {
     {account.isPending ? <p role="status">جاري التحقق من حسابك...</p> : account.data && <p className="font-bold" dir="auto">الحساب المسجّل: {account.data.name}</p>}
     {account.isError && <p role="alert">تعذر التحقق من الحساب الحالي</p>}
     {image && <img src={image} alt="كود تسجيل TikTok من المتجر" width={240} height={240} className="mx-auto rounded-xl" />}
+    {image && active && <TikTokQrWait key={image} scanned={status === "تم مسح الكود، وافق من موبايلك"} onStop={() => { generation.current++; setActive(false); setImage(""); setStatus("تم إيقاف المتابعة هنا؛ تقدر تطلب كود جديد. ده مش إلغاء لموافقة تمت على TikTok."); }} />}
     {status && <p role="status" className="text-sm">{status}</p>}
     {login.isError && <p role="alert" className="text-sm text-destructive">{login.error.message}</p>}
     {(!active || login.isPending) && <Button disabled={login.isPending || account.isPending} onClick={() => login.mutate()}>{login.isPending ? "جاري تجهيز الكود..." : account.data ? "تسجيل حساب تاني" : "إظهار كود QR"}</Button>}

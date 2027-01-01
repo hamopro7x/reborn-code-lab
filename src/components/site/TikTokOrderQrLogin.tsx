@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { CheckCircle2, Loader2, RefreshCw, ShieldCheck, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { TikTokQrWait } from "./TikTokQrWait";
 import { getOrderTikTokLink, startOrderTikTokQrCode, checkOrderTikTokQrCode } from "@/lib/tiktok-orders.functions";
 
 type QrStatus = "wait" | "scanned" | "expired" | "linked" | "failed";
@@ -117,6 +118,7 @@ export function TikTokOrderQrLogin({ orderCode }: { orderCode: string }) {
               <p className="font-semibold">{qrStatus === "scanned" ? "تم مسح الكود، في انتظار موافقة TikTok..." : "امسح الكود من تطبيق TikTok ووافق على الربط"}</p>
               <img src={qrImage} alt="كود تسجيل الدخول الرسمي إلى TikTok" width={240} height={240} className="mx-auto rounded-lg bg-white p-2" />
               <p className="text-xs text-muted-foreground">الكود صالح لمدة 10 دقائق. عند انتهائه أنشئ كودًا جديدًا من نفس الطلب.</p>
+              <TikTokQrWait key={session} scanned={qrStatus === "scanned"} onStop={() => { setSession(""); setQrImage(""); setQrStatus(null); setQrError(""); }} />
               {qrStatus === "scanned" && <p role="status" className="flex items-center justify-center gap-2 text-sm"><Loader2 className="size-4 animate-spin" />جارٍ انتظار الموافقة...</p>}
             </div>
           )}
@@ -139,7 +141,11 @@ export function TikTokOrderQrLogin({ orderCode }: { orderCode: string }) {
           {!canStart && session && <p className="text-xs text-muted-foreground">اترك الصفحة مفتوحة حتى تنتهي موافقة TikTok.</p>}
         </>
       )}
-      <p className="text-xs text-muted-foreground">ملاحظة: تسجيل الدخول الرسمي يثبت هوية الحساب الأساسية فقط. لا يوفّر واجهة رسمية لقراءة رصيد Coins أو تنفيذ الشحن.</p>
+      <div className="rounded-xl border border-border bg-muted/20 p-3 space-y-2 text-xs text-muted-foreground">
+        <p className="font-semibold text-foreground">بعد ربط الحساب</p>
+        <p>الموظف يراجع إيصال التحويل ويأكد الدفع، وبعدها ينفّذ الشحن يدويًا ويتابع طلبك. ربط الحساب وحده مش تأكيد للدفع أو الشحن.</p>
+        <p>تسجيل الدخول الرسمي يثبت هوية الحساب الأساسية فقط؛ مش جلسة دخول على موقع العملات. مش هنعرض رصيد أو إيصال TikTok غير متحقق منه.</p>
+      </div>
     </section>
   );
 }
