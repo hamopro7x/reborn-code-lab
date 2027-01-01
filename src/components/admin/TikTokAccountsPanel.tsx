@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { Unlink, Loader2, QrCode, Coins, ShieldCheck } from "lucide-react";
+import { Unlink, Loader2, QrCode, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { listTikTokAccounts, unlinkTikTokAccount } from "@/lib/tiktok.functions";
 
