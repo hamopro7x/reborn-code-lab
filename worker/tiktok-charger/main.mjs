@@ -48,7 +48,21 @@ async function run(job) {
     if (state.expires_at) expiresAt = state.expires_at;
     return state;
   };
-  let beat; let heartbeatFailed = false;
+  let beat; let heartbeatFailed = false; let stage = 'context_created';
+  const safeFailureCode = (error) => {
+    const message = typeof error?.message === 'string' ? error.message : '';
+    const known = new Set([
+      'challenge_required', 'unexpected_page_origin', 'invalid_qr_crop', 'qr_too_large',
+      'worker_request_rejected', 'session_ended', 'challenge_selector_required_or_challenge_present',
+      'missing_payment_configuration', 'missing_card_frame', 'unapproved_card_frame',
+      'payment_configuration_incomplete'
+    ]);
+    if (known.has(message)) return message;
+    if (/timeout/i.test(message)) return 'browser_timeout';
+    if (/net::ERR_|Navigation failed/i.test(message)) return 'navigation_network_error';
+    if (/Target page, context or browser has been closed/i.test(message)) return 'browser_context_closed';
+    return 'unexpected_browser_error';
+  };
   try {
     // Heartbeats keep browser actions fenced; stale/expired generations fail closed.
     let beating = false;
@@ -58,32 +72,40 @@ async function run(job) {
       catch { heartbeatFailed = true; }
       finally { beating = false; }
     }, 10000);
+    stage = 'create_page';
     const page = await context.newPage();
     // Never open popups or grant microphone/camera/download access.
     context.on('page', (popup) => { if (popup !== page) void popup.close(); });
     const adapter = new TikTokBrowser(page, selectors, env);
+    stage = 'open_tiktok_coin_page_and_login';
     await adapter.open();
     let account = null; let lastQr = '';
     while (!stopping && !heartbeatFailed && Date.now() < Date.parse(expiresAt)) {
       if (!account) {
+        stage = 'inspect_tiktok_login_state';
         const snapshot = await adapter.snapshot();
         if (snapshot.challenge) throw new Error('challenge_required');
-        if (snapshot.account) { account = snapshot.account; await report('account', account); }
-        else if (snapshot.qr && snapshot.qr !== lastQr) { await report('qr', { qr: snapshot.qr }); lastQr = snapshot.qr; }
+        if (snapshot.account) { account = snapshot.account; stage = 'report_authenticated_account'; await report('account', account); }
+        else if (snapshot.qr && snapshot.qr !== lastQr) { stage = 'publish_login_qr'; await report('qr', { qr: snapshot.qr }); lastQr = snapshot.qr; }
       }
+      stage = 'worker_heartbeat';
       const state = await report('heartbeat');
       if (state.status === 'approved' && account) {
+        stage = 'execute_approved_charge';
         await executePayment({ approval: state, expectedUsername: account.username, adapter, report, enabled: paymentsEnabled });
         return;
       }
       if (['expired','uncertain','manual','done','balance_read'].includes(state.status)) return;
+      stage = 'wait_for_owner_login';
       await delay(2000);
     }
     throw new Error('session_ended');
-  } catch {
-    // Never report raw errors: they can contain page text, payment data or cookies.
+  } catch (error) {
+    // Log only an allowlisted stage and coarse error code, never page text, QR,
+    // credentials, cookies, tokens, card details or raw Playwright messages.
+    const reason = safeFailureCode(error);
     try { await report('manual'); } catch { /* Lease timeout retains uncertain payments. */ }
-    console.info('session_closed_without_retry');
+    console.info(`session_closed_without_retry stage=${stage} reason=${reason}`);
   } finally { clearInterval(beat); await context.close(); }
 }
 async function slot() {
