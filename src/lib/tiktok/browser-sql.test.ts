@@ -66,6 +66,22 @@ it("checks a linked account balance in a QR-only session and saves it only after
   expect(status.status).toBe("balance_read");
 });
 
+it("allows admins to cancel a wrong-account balance check and frees the worker slot", async () => {
+  const linkedAccount = randomUUID();
+  await db.query("INSERT INTO tiktok_accounts(id) VALUES($1)", [linkedAccount]);
+  await db.query("SELECT tiktok_account_balance_start($1,$2,1)", [linkedAccount, admin]);
+  const job = (await claim())!;
+  await report(job, "qr", { qr: "data:image/png;base64,eA==" });
+  await expect(db.query("SELECT tiktok_account_balance_cancel($1,$2,$3)", [linkedAccount, job.generation, staff])).rejects.toThrow("forbidden");
+  await db.query("SELECT tiktok_account_balance_cancel($1,$2,$3)", [linkedAccount, job.generation, admin]);
+  const row = (await db.query<{ status: string; qr_image: string | null }>("SELECT status,qr_image FROM tiktok_browser_sessions WHERE account_id=$1", [linkedAccount])).rows[0]!;
+  expect(row).toEqual({ status: "manual", qr_image: null });
+  await expect(report(job, "heartbeat")).rejects.toThrow("stale worker");
+  await db.query("SELECT tiktok_account_balance_start($1,$2,1)", [linkedAccount, admin]);
+  const restarted = (await claim())!;
+  expect(restarted.generation).not.toBe(job.generation);
+});
+
 it("reuses a completed account balance session with a fresh generation and does not let employees start one", async () => {
   const linkedAccount = randomUUID();
   await db.query("INSERT INTO tiktok_accounts(id) VALUES($1)", [linkedAccount]);
