@@ -40,26 +40,23 @@ CREATE FUNCTION public.tiktok_browser_touch() RETURNS trigger LANGUAGE plpgsql S
 CREATE TRIGGER tiktok_browser_updated BEFORE UPDATE ON public.tiktok_browser_sessions FOR EACH ROW EXECUTE FUNCTION public.tiktok_browser_touch();
 
 -- All mutations lock the parent order first, then its single session row.
-CREATE FUNCTION public.tiktok_browser_start(p_order uuid,p_capacity integer DEFAULT 2) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $
+CREATE OR REPLACE FUNCTION public.tiktok_browser_start(p_order uuid,p_capacity integer DEFAULT 2) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
 DECLARE s public.tiktok_browser_sessions; o public.orders;
 BEGIN
  SELECT * INTO o FROM public.orders WHERE id=p_order FOR UPDATE;
  IF NOT FOUND OR o.status::text NOT IN ('awaiting_confirmation','confirmed') OR coalesce(o.payment_screenshot,'')='' THEN RAISE EXCEPTION 'ineligible'; END IF;
  IF NOT EXISTS (SELECT 1 FROM public.order_items i JOIN public.products p ON p.id=i.product_id JOIN public.categories c ON c.id=p.category_id WHERE i.order_id=p_order AND c.slug='tiktok-coins') THEN RAISE EXCEPTION 'ineligible'; END IF;
- -- Admission is serialized across orders: waiting-for-review contexts cannot
- -- fill all worker slots AND leave accepted queued sessions to time out.
  PERFORM pg_advisory_xact_lock(684221901);
  IF p_capacity IS NULL OR p_capacity NOT BETWEEN 1 AND 4 THEN RAISE EXCEPTION 'invalid capacity'; END IF;
  IF (SELECT count(*) FROM public.tiktok_browser_sessions WHERE order_id IS DISTINCT FROM p_order AND status IN ('queued','starting','qr_ready','authenticated','approved','charging') AND expires_at>now() AND (lease_until IS NULL OR lease_until>now())) >= p_capacity THEN RAISE EXCEPTION 'capacity'; END IF;
  SELECT * INTO s FROM public.tiktok_browser_sessions WHERE order_id=p_order FOR UPDATE;
  IF NOT FOUND THEN
    INSERT INTO public.tiktok_browser_sessions(order_id) VALUES(p_order) RETURNING id INTO s.id;
- ELSIF s.approved_by IS NULL AND (s.status IN ('expired','manual') OR s.expires_at <= now() OR (s.claim_token IS NOT NULL AND s.lease_until<=now())) THEN
+ ELSIF s.approved_by IS NULL AND (s.status IN ('expired','manual','balance_read') OR s.expires_at<=now() OR (s.claim_token IS NOT NULL AND s.lease_until<=now())) THEN
    UPDATE public.tiktok_browser_sessions SET generation=gen_random_uuid(),status='queued',qr_image=NULL,username=NULL,balance=NULL,claim_token=NULL,lease_until=NULL,expires_at=now()+interval '15 minutes' WHERE id=s.id;
  END IF;
  RETURN s.id;
 END $$;
-
 
 CREATE FUNCTION public.tiktok_account_balance_start(p_account uuid,p_user uuid,p_capacity integer DEFAULT 1) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
 DECLARE s public.tiktok_browser_sessions; has_existing boolean;
