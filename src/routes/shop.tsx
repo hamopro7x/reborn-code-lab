@@ -61,8 +61,8 @@ function Shop() {
       <Header />
       <main className="flex-1 container mx-auto px-2 md:px-4 py-8">
         <section className="card-surface mb-6 rounded-2xl p-5 space-y-2" dir="rtl" aria-label="شحن TikTok برمز QR موحد">
-          <h1 className="text-lg font-bold">شحن TikTok من خلال QR واحد</h1>
-          <p className="text-sm text-muted-foreground">اختار باقة العملات وأنشئ الطلب. من صفحة الطلب هتسجّل دخولك مرة واحدة بكود QR، وهيظهر اسم الحساب ورصيد العملات، وبعد مراجعة الدفع وموافقة الإدارة يتم الشحن من نفس الجلسة.</p>
+          <h1 className="text-lg font-bold">ربط حساب TikTok من خلال QR الرسمي</h1>
+          <p className="text-sm text-muted-foreground">اختار باقة العملات وأنشئ الطلب. من صفحة الطلب تقدر تربط حساب TikTok بكود QR رسمي مرة واحدة. الربط يعرض الاسم وصورة الحساب، لكنه لا يقرأ رصيد Coins أو ينفّذ الشحن تلقائيًا.</p>
         </section>
         <div className="mb-6 flex gap-3 flex-col md:flex-row">
           <div className="relative w-full md:w-1/4">
