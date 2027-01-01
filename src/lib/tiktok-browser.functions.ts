@@ -21,7 +21,7 @@ export const getStaffTikTokBrowserSessions = createServerFn({ method: "GET" }).m
   if (!data.ids.length) return { enabled: true, paymentEnabled: process.env["TIKTOK_PAYMENT_ENABLED"] === "true", sessions: [] };
   const { data: visible, error: visibilityError } = await context.supabase.from("orders").select("id").in("id", data.ids);
   if (visibilityError) throw new Error("تعذر التحقق من صلاحيات الطلبات");
-  if (!visible?.length) return { enabled: true, sessions: [] };
+  if (!visible?.length) return { enabled: true, paymentEnabled: process.env["TIKTOK_PAYMENT_ENABLED"] === "true", sessions: [] };
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const db: any = supabaseAdmin;
   // One bounded batch for all visible orders; staff never fetch or receive QR images.
