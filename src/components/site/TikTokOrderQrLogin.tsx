@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { AlertCircle, CheckCircle2, Loader2, RefreshCw, ShieldCheck, UserRound } from "lucide-react";
+import { CheckCircle2, Loader2, RefreshCw, ShieldCheck, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { getOrderTikTokLink, startOrderTikTokQrCode, checkOrderTikTokQrCode } from "@/lib/tiktok-orders.functions";
@@ -122,12 +122,13 @@ export function TikTokOrderQrLogin({ orderCode }: { orderCode: string }) {
           )}
           {qrStatus === "linked" && <p role="status" className="text-sm text-emerald-600">تم ربط حساب TikTok بنجاح.</p>}
           {qrStatus === "expired" && <p role="status" className="text-sm text-amber-600">انتهت صلاحية الكود. أنشئ كودًا جديدًا.</p>}
+          {qrStatus === "linked" && !account && <p role="status" className="flex items-center gap-2 text-sm text-emerald-600"><Loader2 className="size-4 animate-spin" />تمت موافقة TikTok، جاري تحميل بيانات الحساب...</p>}
           {(qrError || start.isError || linkQuery.isError) && <p role="alert" className="text-sm text-destructive">{qrError || start.error?.message || linkQuery.error?.message || "تعذر إكمال الربط"}</p>}
           {canStart && (
             <div className="space-y-3">
               <label className="flex items-start gap-2 text-sm">
                 <Checkbox checked={consent} onCheckedChange={(value) => setConsent(value === true)} />
-                <span>أوافق على ربط حساب TikTok بهذا الطلب ومشاركة الاسم وصورة الحساب الأساسية مع MG Pro لمراجعة الطلب.</span>
+                <span>أوافق على ربط حساب TikTok بهذا الطلب ومشاركة الاسم وصورة الحساب الأساسية مع MG Pro. يتم حفظ رمز التفويض مشفرًا على الخادم لإدارة الربط، ويمكن فصل الحساب لاحقًا.</span>
               </label>
               <Button className="w-full" disabled={!consent || start.isPending} onClick={() => start.mutate()}>
                 {start.isPending ? <><Loader2 className="ml-2 size-4 animate-spin" />جاري إنشاء الكود...</> : <><RefreshCw className="ml-2 size-4" />إنشاء QR الرسمي وربط الحساب</>}
