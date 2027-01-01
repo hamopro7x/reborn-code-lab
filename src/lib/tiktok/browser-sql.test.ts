@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { beforeAll, afterAll, beforeEach, it, expect } from "vitest";
 let db: PGlite;
-const staff = randomUUID(), customer = randomUUID(), category = randomUUID(), product = randomUUID();
+const staff = randomUUID(), admin = randomUUID(), customer = randomUUID(), category = randomUUID(), product = randomUUID();
 let order: string;
 type Job = { id: string; generation: string; claim_token: string; expires_at: string };
 beforeAll(async () => {
@@ -14,14 +14,15 @@ beforeAll(async () => {
     CREATE TABLE products(id uuid PRIMARY KEY,category_id uuid);
     CREATE TABLE order_items(order_id uuid,product_id uuid);
     CREATE TABLE user_roles(user_id uuid,role text);
-    INSERT INTO user_roles VALUES('${staff}','employee');
+    CREATE TABLE tiktok_accounts(id uuid PRIMARY KEY,updated_at timestamptz DEFAULT now());
+    INSERT INTO user_roles VALUES('${staff}','employee'),('${admin}','admin');
     INSERT INTO categories VALUES('${category}','tiktok-coins'); INSERT INTO products VALUES('${product}','${category}');`);
   await db.exec(readFileSync("supabase/manual/tiktok_browser_sessions.sql", "utf8"));
 }, 20000);
 afterAll(async () => { await db?.close(); });
 beforeEach(async () => {
   // Disposable local database only. Never production.
-  await db.exec("DELETE FROM tiktok_browser_sessions; DELETE FROM order_items; DELETE FROM orders;");
+  await db.exec("DELETE FROM tiktok_browser_sessions; DELETE FROM tiktok_accounts; DELETE FROM order_items; DELETE FROM orders;");
   order = randomUUID();
   await db.query("INSERT INTO orders VALUES($1,'awaiting_confirmation','proof')", [order]);
   await db.query("INSERT INTO order_items VALUES($1,$2)", [order, product]);
@@ -33,6 +34,51 @@ async function account() { await start(); const j = (await claim())!; await repo
 async function approve(j: Job, user = staff, generation = j.generation) { return db.query("SELECT tiktok_browser_approve($1,$2,$3,30,250,'USD','customer_1')", [order, generation, user]); }
 async function approved() { const j = await account(); await db.query("UPDATE orders SET status='confirmed' WHERE id=$1", [order]); await approve(j); return j; }
 const quote = { username: "customer_1", coins: 30, minor: 200, currency: "USD" };
+
+
+it("checks a linked account balance in a QR-only session and saves it only after admin identity confirmation", async () => {
+  const linkedAccount = randomUUID();
+  await db.query("INSERT INTO tiktok_accounts(id) VALUES($1)", [linkedAccount]);
+  await expect(db.query("SELECT tiktok_account_balance_start($1,$2,1)", [linkedAccount, staff])).rejects.toThrow("forbidden");
+
+  const sessionId = (await db.query<{ id: string }>("SELECT tiktok_account_balance_start($1,$2,1) id", [linkedAccount, admin])).rows[0]!.id;
+  const job = (await claim())!;
+  expect(job.id).toBe(sessionId);
+
+  await report(job, "qr", { qr: "data:image/png;base64,eA==" });
+  await report(job, "account", { username: "linked_handle", balance: 28 });
+  const beforeConfirm = (await db.query<{ coin_balance: number | null }>("SELECT coin_balance FROM tiktok_accounts WHERE id=$1", [linkedAccount])).rows[0]!;
+  expect(beforeConfirm.coin_balance).toBeNull();
+  await expect(db.query("SELECT tiktok_account_balance_confirm($1,$2,$3)", [linkedAccount, randomUUID(), admin])).rejects.toThrow("stale session");
+  await expect(db.query("SELECT tiktok_account_balance_confirm($1,$2,$3)", [linkedAccount, job.generation, staff])).rejects.toThrow("forbidden");
+
+  await db.query("SELECT tiktok_account_balance_confirm($1,$2,$3)", [linkedAccount, job.generation, admin]);
+  const saved = (await db.query<{ coin_balance: number; coin_balance_username: string; coin_balance_checked_at: string }>(
+    "SELECT coin_balance,coin_balance_username,coin_balance_checked_at FROM tiktok_accounts WHERE id=$1", [linkedAccount]
+  )).rows[0]!;
+  expect(saved.coin_balance).toBe(28);
+  expect(saved.coin_balance_username).toBe("linked_handle");
+  expect(saved.coin_balance_checked_at).toBeTruthy();
+
+  const heartbeat = await report(job, "heartbeat");
+  expect((heartbeat.rows[0] as any).result.status).toBe("balance_read");
+  const status = (await db.query<{ status: string }>("SELECT status FROM tiktok_browser_sessions WHERE id=$1", [sessionId])).rows[0]!;
+  expect(status.status).toBe("balance_read");
+});
+
+it("reuses a completed account balance session with a fresh generation and does not let employees start one", async () => {
+  const linkedAccount = randomUUID();
+  await db.query("INSERT INTO tiktok_accounts(id) VALUES($1)", [linkedAccount]);
+  await db.query("SELECT tiktok_account_balance_start($1,$2,1)", [linkedAccount, admin]);
+  const first = (await claim())!;
+  await report(first, "account", { username: "linked_handle", balance: 28 });
+  await db.query("SELECT tiktok_account_balance_confirm($1,$2,$3)", [linkedAccount, first.generation, admin]);
+  const restartedId = (await db.query<{ id: string }>("SELECT tiktok_account_balance_start($1,$2,1) id", [linkedAccount, admin])).rows[0]!.id;
+  expect(restartedId).toBe(first.id);
+  const second = (await claim())!;
+  expect(second.generation).not.toBe(first.generation);
+  await expect(report(first, "account", { username: "stale_handle", balance: 999 })).rejects.toThrow("stale worker");
+});
 
 it("allows login immediately after proof, never before proof or for another category", async () => {
   await db.query("UPDATE orders SET payment_screenshot=NULL WHERE id=$1", [order]);
