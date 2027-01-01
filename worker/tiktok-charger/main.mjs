@@ -54,7 +54,7 @@ async function run(job) {
     let beating = false;
     beat = setInterval(async () => {
       if (beating) return; beating = true;
-      try { const state = await report('heartbeat'); if (['expired','uncertain','manual','done'].includes(state.status)) heartbeatFailed = true; }
+      try { const state = await report('heartbeat'); if (['expired','uncertain','manual','done','balance_read'].includes(state.status)) heartbeatFailed = true; }
       catch { heartbeatFailed = true; }
       finally { beating = false; }
     }, 10000);
@@ -76,7 +76,7 @@ async function run(job) {
         await executePayment({ approval: state, expectedUsername: account.username, adapter, report, enabled: paymentsEnabled });
         return;
       }
-      if (['expired','uncertain','manual','done'].includes(state.status)) return;
+      if (['expired','uncertain','manual','done','balance_read'].includes(state.status)) return;
       await delay(2000);
     }
     throw new Error('session_ended');
