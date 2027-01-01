@@ -55,8 +55,7 @@ import { AdminSheet } from "@/components/admin/AdminSheet";
 import { GmailInbox, MailNotifier } from "@/components/admin/GmailInbox";
 import { StaffChat } from "@/components/admin/StaffChat";
 import { TikTokAccountsPanel } from "@/components/admin/TikTokAccountsPanel";
-import { TikTokBrowserCharge } from "@/components/admin/TikTokBrowserCharge";
-import { getStaffTikTokBrowserSessions } from "@/lib/tiktok-browser.functions";
+import { staffOrderTikTokLinks } from "@/lib/tiktok-orders.functions";
 import { MessagesSquare } from "lucide-react";
 import { Mail, Wallet } from "lucide-react";
 
@@ -994,7 +993,7 @@ function EmployeesTab() {
 // ============ ORDERS ============
 function OrdersTab({ isAdmin }: { isAdmin: boolean }) {
   const qc = useQueryClient();
-  const getBrowserSessions = useServerFn(getStaffTikTokBrowserSessions);
+  const getOrderTikTokLinks = useServerFn(staffOrderTikTokLinks);
   const deleteAllFn = useServerFn(deleteAllOrders);
   const [deleting, setDeleting] = useState(false);
   const [filter, setFilter] = useState<string>("awaiting_confirmation");
@@ -1009,11 +1008,11 @@ function OrdersTab({ isAdmin }: { isAdmin: boolean }) {
     },
   });
   const orderIds = (ordersQ.data ?? []).map((o: any) => o.id);
-  const browserSessionsQ = useQuery({
-    queryKey: ["staff-tiktok-browser", orderIds],
-    queryFn: () => getBrowserSessions({ data: { ids: orderIds } }),
+  const tiktokOrderLinksQ = useQuery({
+    queryKey: ["staff-tiktok-order-links", orderIds],
+    queryFn: () => getOrderTikTokLinks({ data: { ids: orderIds } }),
     enabled: orderIds.length > 0,
-    refetchInterval: (q) => q.state.data?.enabled ? livePoll(5000)(q) : false,
+    refetchInterval: 8000,
   });
 
   async function updateStatus(id: string, status: string) {
@@ -1133,7 +1132,21 @@ function OrdersTab({ isAdmin }: { isAdmin: boolean }) {
                 )}
               </div>
             </div>
-            <TikTokBrowserCharge orderId={o.id} orderStatus={o.status} paymentEnabled={browserSessionsQ.data?.paymentEnabled === true} session={browserSessionsQ.data?.sessions.find((s: any) => s.order_id === o.id)?.session ?? null} />
+            {(() => {
+              const linked = tiktokOrderLinksQ.data?.find((item: any) => item.order_id === o.id);
+              if (!linked) return null;
+              const account = linked.account;
+              return (
+                <div className="mt-3 rounded-xl border border-border p-3 space-y-2" dir="rtl">
+                  <p className="text-sm font-bold">حساب TikTok المرتبط بالطلب</p>
+                  <div className="flex items-center gap-3">
+                    {account?.avatar_url ? <img src={account.avatar_url} alt="" width={40} height={40} referrerPolicy="no-referrer" className="size-10 rounded-full object-cover" /> : <div className="size-10 rounded-full bg-muted" />}
+                    <div><p className="text-sm font-semibold">{account?.display_name || linked.display_name || "حساب TikTok"}</p><p className="text-xs text-emerald-600">تم الربط عبر TikTok Login Kit</p></div>
+                  </div>
+                  <p className="text-xs text-muted-foreground">واجهة TikTok الرسمية لا توفر رصيد Coins أو تنفيذ الشحن؛ الربط هنا لتأكيد هوية الحساب فقط.</p>
+                </div>
+              );
+            })()}
             {o.status !== "completed" && o.status !== "cancelled" && o.status !== "rejected" && (
               <div className="mt-3 flex flex-wrap gap-2 border-t border-border pt-3">
                 {o.status !== "confirmed" && (
@@ -1149,8 +1162,7 @@ function OrdersTab({ isAdmin }: { isAdmin: boolean }) {
           </div>
         ))}
         {rows.length === 0 && <div className="card-surface rounded-2xl p-12 text-center text-muted-foreground">لا توجد طلبات</div>}
-        {browserSessionsQ.isError && <p className="text-sm text-destructive">تعذر التحقق من جلسات QR الموحدة؛ لا تستخدم مسار شحن بديل قبل مراجعة المشكلة.</p>}
-        {browserSessionsQ.data?.enabled === false && <p className="text-sm text-amber-600">مسار QR الموحد غير متاح حاليًا. تم إخفاء أي تسجيل أو شحن بديل حتى لا ينفصل تسجيل الحساب عن جلسة قراءة الرصيد والشحن.</p>}
+        {tiktokOrderLinksQ.isError && <p className="text-sm text-destructive">تعذر تحميل حساب TikTok المرتبط ببعض الطلبات.</p>}
       </div>
     </div>
   );
