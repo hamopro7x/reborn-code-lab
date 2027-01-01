@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Header } from "@/components/site/Header";
 import { Footer } from "@/components/site/Footer";
 import { ProductCard } from "@/components/site/ProductCard";
+import { TikTokStoreLogin } from "@/components/site/TikTokStoreLogin";
 import { Input } from "@/components/ui/input";
 import { Search } from "lucide-react";
 
@@ -60,10 +61,8 @@ function Shop() {
     <div className="min-h-screen flex flex-col">
       <Header />
       <main className="flex-1 container mx-auto px-2 md:px-4 py-8">
-        <section className="card-surface mb-6 rounded-2xl p-5 space-y-2" dir="rtl" aria-label="شحن TikTok برمز QR موحد">
-          <h1 className="text-lg font-bold">ربط حساب TikTok من خلال QR الرسمي</h1>
-          <p className="text-sm text-muted-foreground">اختار باقة العملات وأنشئ الطلب. من صفحة الطلب تقدر تربط حساب TikTok بكود QR رسمي مرة واحدة. الربط يعرض الاسم وصورة الحساب، لكنه لا يقرأ رصيد Coins أو ينفّذ الشحن تلقائيًا.</p>
-        </section>
+        <TikTokStoreLogin />
+        {activeCat === "tiktok-coins" && <section className="mb-6 space-y-2" dir="rtl"><h2 className="text-2xl font-black">اختار باقة عملات TikTok</h2><p className="text-sm text-muted-foreground">اختار الباقة، ادفع وارفع الإيصال، وبعد مراجعة الموظف تابع التنفيذ من صفحة طلبك. ربط المتجر لا يربط حسابًا بطلب تلقائيًا.</p></section>}
         <div className="mb-6 flex gap-3 flex-col md:flex-row">
           <div className="relative w-full md:w-1/4">
             <Search className="absolute right-3 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />

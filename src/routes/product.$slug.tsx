@@ -11,6 +11,7 @@ import { ShoppingCart, ShieldCheck, Sparkles, Star, ArrowLeft } from "lucide-rea
 import { toast } from "sonner";
 import { ProductCard } from "@/components/site/ProductCard";
 import { SafeImage } from "@/components/site/SafeImage";
+import { TikTokPackChoices } from "@/components/site/TikTokPackChoices";
 
 export const Route = createFileRoute("/product/$slug")({
   component: ProductPage,
@@ -146,6 +147,8 @@ function ProductPage() {
             </div>
           )}
           <p className="mt-4 text-muted-foreground leading-relaxed">{p.description}</p>
+
+          {p.category?.slug === "tiktok-coins" && <TikTokPackChoices categoryId={p.category_id} selectedId={p.id} />}
 
           <div className="mt-6 flex items-baseline gap-3">
             <span className="text-4xl font-black text-gradient">{formatPrice(localized, currency)}</span>

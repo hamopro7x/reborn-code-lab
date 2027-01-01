@@ -55,6 +55,8 @@ import { AdminSheet } from "@/components/admin/AdminSheet";
 import { GmailInbox, MailNotifier } from "@/components/admin/GmailInbox";
 import { StaffChat } from "@/components/admin/StaffChat";
 import { TikTokAccountsPanel } from "@/components/admin/TikTokAccountsPanel";
+import { TikTokRechargeButton } from "@/components/admin/TikTokRechargeButton";
+import { isTikTokPaymentVerified } from "@/lib/tiktok/order-rules";
 import { staffOrderTikTokLinks } from "@/lib/tiktok-orders.functions";
 import { MessagesSquare } from "lucide-react";
 import { Mail, Wallet } from "lucide-react";
@@ -1144,6 +1146,7 @@ function OrdersTab({ isAdmin }: { isAdmin: boolean }) {
                     <div><p className="text-sm font-semibold">{account?.display_name || linked.display_name || "حساب TikTok"}</p><p className="text-xs text-emerald-600">تم الربط عبر TikTok Login Kit</p></div>
                   </div>
                   <p className="text-xs text-muted-foreground">واجهة TikTok الرسمية لا توفر رصيد Coins أو تنفيذ الشحن؛ الربط هنا لتأكيد هوية الحساب فقط.</p>
+                  {isTikTokPaymentVerified(o) ? <TikTokRechargeButton accountName={account?.display_name || linked.display_name || "حساب TikTok"} /> : <p className="text-xs text-muted-foreground">الشحن اليدوي متاح بعد مراجعة الموظف وتأكيد دفع الطلب.</p>}
                 </div>
               );
             })()}

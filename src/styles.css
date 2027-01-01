@@ -620,6 +620,45 @@
   .checkout-shell { min-height: auto; border: 1px solid var(--checkout-border); border-radius: 8px; overflow: hidden; }
 }
 
+/* Reference checkout composition; keep the shared header and saved payment settings. */
+.checkout-reference, .checkout-reference:has(.checkout-payment-step), .checkout-reference .checkout-payment-step {
+  --checkout-bg: var(--background);
+  --checkout-bg-soft: var(--muted);
+  --checkout-surface: var(--background);
+  --checkout-card: var(--card);
+  --checkout-card-hover: var(--muted);
+  --checkout-text: var(--foreground);
+  --checkout-muted: var(--muted-foreground);
+  --checkout-soft: var(--muted-foreground);
+  --checkout-border: var(--border);
+  --checkout-border-soft: var(--border);
+  --checkout-primary: var(--primary);
+  --checkout-primary-strong: var(--primary);
+  --checkout-primary-soft: color-mix(in oklab, var(--primary) 12%, transparent);
+  --checkout-on-primary: var(--primary-foreground);
+}
+.checkout-reference { padding: 0; }
+.checkout-reference-layout { display: grid; min-width: 0; }
+.checkout-reference-summary { padding: 0 20px 24px; min-width: 0; }
+.checkout-reference-mobile-summary { display: none; }
+.checkout-reference .checkout-payment-step { min-height: auto; }
+.checkout-reference .checkout-payment-card { padding-bottom: 20px; }
+.checkout-reference .checkout-payment-item { border-radius: 12px; }
+.checkout-reference .checkout-actions { position: static; margin-top: 16px; }
+.checkout-reference .checkout-shell, .checkout-reference .checkout-shell:has(.checkout-payment-step) { max-width: 520px; border: 0; }
+.checkout-reference .checkout-upload-card { padding-top: 12px; }
+.checkout-reference .checkout-upload-zone { padding: 20px; }
+@media (min-width: 1024px) {
+  .checkout-reference .checkout-shell, .checkout-reference .checkout-shell:has(.checkout-payment-step) { max-width: 1040px; min-height: 650px; margin-block: 32px; border: 1px solid var(--checkout-border); border-radius: 20px; }
+  .checkout-reference .checkout-appbar { padding: 24px 28px; border-bottom: 1px solid var(--checkout-border); }
+  .checkout-reference .checkout-steps { max-width: 650px; margin-inline-start: 0; padding-block: 28px; }
+  .checkout-reference-layout { grid-template-columns: minmax(0, 1fr) 320px; gap: 28px; padding: 0 28px 28px; align-items: start; }
+  .checkout-reference-summary { grid-column: 2; grid-row: 1; padding: 0; position: sticky; top: 24px; }
+  .checkout-reference .checkout-content, .checkout-reference .checkout-shell:has(.checkout-payment-step) .checkout-content { grid-column: 1; grid-row: 1; padding: 0; min-width: 0; }
+  .checkout-reference .checkout-cta-footer { margin-inline: 0; }
+  .checkout-reference .checkout-actions { margin-inline: 0; padding-inline: 0; }
+}
+
 @utility category-art-frame {
   border-radius: 28px 6px 6px 6px;
   clip-path: polygon(9% 0, 100% 0, 91% 100%, 0 100%);

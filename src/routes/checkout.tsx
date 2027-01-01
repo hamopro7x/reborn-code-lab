@@ -272,7 +272,7 @@ function CheckoutPage() {
   }
 
   return (
-    <div className="checkout-v4 min-h-screen" dir="rtl">
+    <div className="checkout-v4 checkout-reference min-h-screen" dir="rtl">
       <Header />
       <main className="checkout-shell">
         <header className="checkout-appbar">
@@ -287,10 +287,16 @@ function CheckoutPage() {
 
         <Stepper step={step} />
 
+        <div className="checkout-reference-layout">
+        <aside className="checkout-reference-summary">
+          <OrderSummary total={total} originalTotal={originalTotal} currency={currency} items={items} />
+          {orderCode && <p className="mt-4 text-xs text-muted-foreground break-all">كود الطلب: {orderCode}</p>}
+          <p className="mt-4 text-xs text-muted-foreground">الإيصال بيراجعه الموظف. إنشاء الطلب أو رفع الصورة مش تأكيد لوصول الدفع أو تنفيذ الشحن.</p>
+        </aside>
         <div className="checkout-content">
         {step === "info" && (
           <form onSubmit={submitInfo}>
-            <OrderSummary total={total} originalTotal={originalTotal} currency={currency} items={items} />
+            <div className="checkout-reference-mobile-summary"><OrderSummary total={total} originalTotal={originalTotal} currency={currency} items={items} /></div>
 
             <h2 className="checkout-section-title">بياناتك</h2>
             <p className="checkout-section-subtitle">لتفعيل الاشتراك والتواصل معاك</p>
@@ -364,7 +370,7 @@ function CheckoutPage() {
                 متابعة إلى الدفع
                 <ArrowLeft aria-hidden="true" />
               </Button>
-              <p><ShieldCheck aria-hidden="true" /> بياناتك محمية ومشفّرة بالكامل</p>
+              <p><ShieldCheck aria-hidden="true" /> راجع بيانات التواصل قبل إرسال الطلب</p>
             </div>
           </form>
         )}
@@ -374,6 +380,9 @@ function CheckoutPage() {
               <section className="checkout-payment-card" aria-labelledby="payment-heading">
                 <h2 id="payment-heading" className="checkout-section-title">اختر طريقة الدفع</h2>
                 <div className="checkout-payment-list">
+                  {paymentQ.isPending && <p role="status">جاري تحميل طرق الدفع...</p>}
+                  {paymentQ.isError && <p role="alert">تعذر تحميل طرق الدفع؛ حاول مرة أخرى.</p>}
+                  {paymentQ.isSuccess && !paymentQ.data?.length && <p role="status">لا توجد طرق دفع متاحة للدولة المختارة.</p>}
                   {(paymentQ.data ?? []).map((pm: any) => (
                     <div key={pm.id} className={`checkout-payment-item ${selectedPayment?.id === pm.id ? "is-selected" : ""}`}>
                       <Button variant="ghost"
@@ -483,6 +492,7 @@ function CheckoutPage() {
                   </>
                 )}
             </label>
+            <p className="text-xs text-muted-foreground">بعد الإرسال الموظف هيراجع التحويل. تابع التأكيد والتنفيذ من صفحة طلبك.</p>
             <div className="checkout-upload-actions">
               <Button variant="outline" onClick={() => setStep("payment")}>رجوع</Button>
               <Button onClick={uploadScreenshot} disabled={!screenshotFile || uploading} className="checkout-cta">
@@ -502,6 +512,7 @@ function CheckoutPage() {
             </Link>
           </div>
         )}
+        </div>
         </div>
       </main>
     </div>

@@ -35,14 +35,14 @@ export function TikTokAccountsPanel({ isAdmin }: { isAdmin: boolean }) {
 
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base"><QrCode className="size-5" /> تسجيل رسمي واحد لكل طلب TikTok</CardTitle>
-          <CardDescription>العميل يربط حسابه من صفحة الطلب فقط؛ لوحة الإدارة تعرض سجل الربط ولا تنشئ جلسة منفصلة.</CardDescription>
+          <CardTitle className="flex items-center gap-2 text-base"><QrCode className="size-5" /> ربط رسمي ومتابعة شحن يدوي</CardTitle>
+          <CardDescription>العميل يقدر يسجل من المتجر دون شراء، أو يربط الحساب بطلبه بعد رفع الإيصال. تسجيل المتجر مش ربط تلقائي لأي طلب.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3 text-sm">
           <p>1. العميل يختار باقة TikTok ويرفع إثبات الدفع.</p>
           <p>2. من صفحة الطلب يمسح QR الرسمي ويوافق على مشاركة بيانات الحساب الأساسية.</p>
           <p>3. يظهر اسم الحساب وصورته للعميل والإدارة. رصيد Coins غير متاح عبر Login Kit.</p>
-          <p>4. الإدارة تراجع الطلب. تسجيل الدخول لا ينفذ شحنًا أو خصمًا تلقائيًا.</p>
+          <p>4. الموظف يراجع وصول الدفع ويؤكد الطلب، ثم ينفذ الشحن يدويًا. تسجيل الدخول لا ينفذ شحنًا أو خصمًا تلقائيًا.</p>
           <p className="text-xs text-muted-foreground">الربط الرسمي القديم عبر OAuth يظل محفوظًا كسجل سابق، لكنه ليس جزءًا من رحلة الشحن الموحدة ولا يقرأ رصيد العملات.</p>
         </CardContent>
       </Card>

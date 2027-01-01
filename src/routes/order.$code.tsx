@@ -9,6 +9,8 @@ import { CheckCircle2, Copy, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
 import { useEffect, useState } from "react";
 import { TikTokOrderQrLogin } from "@/components/site/TikTokOrderQrLogin";
+import { TikTokOrderProgress } from "@/components/site/TikTokOrderProgress";
+import { formatDateTime } from "@/lib/format";
 
 export const Route = createFileRoute("/order/$code")({
   validateSearch: (search: Record<string, unknown>): { tiktok?: string } => ({ tiktok: typeof search.tiktok === "string" ? search.tiktok : undefined }),
@@ -77,14 +79,14 @@ function OrderPage() {
     <div className="min-h-screen flex flex-col">
       <Header />
       <main className="flex-1 container mx-auto px-4 py-8 max-w-3xl">
-        {!o ? <div className="text-center py-16">جاري التحميل...</div> : (
+        {orderQ.isError ? <div className="text-center py-16 space-y-4"><p role="alert">تعذر تحميل الطلب. مش هنعتبره مكتمل أو نطلب منك تدفع تاني.</p><Button onClick={() => void orderQ.refetch()}>إعادة تحميل الطلب</Button></div> : orderQ.isPending ? <div className="text-center py-16">جاري التحميل...</div> : !o ? <div className="text-center py-16">الطلب غير موجود؛ راجع كود الطلب.</div> : (
           <div className="animate-slide-up">
             <div className="text-center mb-8">
               <div className="size-16 rounded-full gradient-primary mx-auto flex items-center justify-center mb-4">
                 <CheckCircle2 className="size-8 text-primary-foreground" />
               </div>
-              <h1 className="text-3xl font-black text-gradient">تم إرسال طلبك</h1>
-              <p className="text-muted-foreground mt-2">سيتم مراجعة الدفع وتأكيد الطلب قريباً</p>
+              <h1 className="text-3xl font-black text-gradient">{o.status === "completed" ? "طلبك مكتمل" : o.status === "pending_payment" ? "طلبك بانتظار الإيصال" : o.status === "confirmed" ? "تم تأكيد دفع طلبك" : ["rejected", "cancelled"].includes(o.status) ? "الطلب متوقف" : "تم إرسال طلبك"}</h1>
+              <p className="text-muted-foreground mt-2">{o.status === "completed" ? "حسب تأكيد الموظف؛ احتفظ بكود الطلب للمتابعة." : "تابع حالة الطلب هنا؛ الموظف بيراجع الدفع قبل التنفيذ."}</p>
             </div>
 
             <div className="card-surface rounded-2xl p-6 mb-4">
@@ -114,6 +116,7 @@ function OrderPage() {
                   <div className="text-muted-foreground">اجمالي المبلغ :</div>
                   <div className="font-black">{o.total} {o.currency_code}</div>
                 </div>
+                <div className="text-xs text-muted-foreground">تاريخ الطلب: {formatDateTime(o.created_at)}</div>
               </div>
 
               <div className="border-t border-border mt-4 pt-4">
@@ -137,7 +140,7 @@ function OrderPage() {
             )}
 
             {o.is_tiktok_recharge && (
-              <TikTokOrderQrLogin orderCode={code} />
+              <><TikTokOrderProgress status={o.status} /><TikTokOrderQrLogin orderCode={code} /></>
             )}
 
             <div className="text-center mt-6">
