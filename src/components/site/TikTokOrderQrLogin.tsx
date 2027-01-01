@@ -123,7 +123,7 @@ export function TikTokOrderQrLogin({ orderCode }: { orderCode: string }) {
           {qrStatus === "linked" && <p role="status" className="text-sm text-emerald-600">تم ربط حساب TikTok بنجاح.</p>}
           {qrStatus === "expired" && <p role="status" className="text-sm text-amber-600">انتهت صلاحية الكود. أنشئ كودًا جديدًا.</p>}
           {qrStatus === "linked" && !account && <p role="status" className="flex items-center gap-2 text-sm text-emerald-600"><Loader2 className="size-4 animate-spin" />تمت موافقة TikTok، جاري تحميل بيانات الحساب...</p>}
-          {(qrError || start.isError || linkQuery.isError) && <p role="alert" className="text-sm text-destructive">{qrError || start.error?.message || linkQuery.error?.message || "تعذر إكمال الربط"}</p>}
+          {(qrError || start.isError) && <p role="alert" className="text-sm text-destructive">{qrError || start.error?.message || "تعذر إكمال الربط"}</p>}
           {canStart && (
             <div className="space-y-3">
               <label className="flex items-start gap-2 text-sm">
