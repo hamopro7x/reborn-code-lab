@@ -9,7 +9,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 
-export function TikTokBrowserCharge({ orderId, orderStatus, session }: { orderId: string; orderStatus: string; session: BrowserSession | null }) {
+export function TikTokBrowserCharge({ orderId, orderStatus, session, paymentEnabled }: { orderId: string; orderStatus: string; session: BrowserSession | null; paymentEnabled: boolean }) {
   const approveFn = useServerFn(approveTikTokBrowserCharge); const qc = useQueryClient();
   const [open, setOpen] = useState(false); const [coins, setCoins] = useState(""); const [max, setMax] = useState(""); const [currency, setCurrency] = useState<"USD" | "EGP" | "EUR" | "GBP" | "SAR" | "AED">("USD"); const [reviewed, setReviewed] = useState(false);
   const key = ["staff-tiktok-browser"];
@@ -22,7 +22,9 @@ export function TikTokBrowserCharge({ orderId, orderStatus, session }: { orderId
     <p className="text-sm font-bold">جلسة شحن العميل داخل الموقع</p><p className="text-sm" role="status">{browserStatusText[session.status]}</p>
     {session.username && <p className="text-sm">الحساب: <b dir="ltr">@{session.username}</b> — الرصيد قبل الشحن: {session.balance} عملة</p>}
     {session.receipt && <p className="text-xs">إيصال TikTok: <span dir="ltr">{session.receipt}</span> — {session.coins} عملة</p>}
-    {session.status === "authenticated" && <><p className="text-xs text-muted-foreground">راجع الباقة في الطلب وإثبات الدفع، واستلم الطلب الأول. المبلغ هنا تكلفة TikTok، مش سعر بيع الباقة.</p><Button size="sm" disabled={orderStatus !== "confirmed"} onClick={() => { setReviewed(false); setOpen(true); }}>مراجعة وموافقة الشحن</Button></>}
+    {session.status === "authenticated" && (paymentEnabled
+      ? <><p className="text-xs text-muted-foreground">راجع الباقة وإثبات الدفع والحساب. المبلغ هنا تكلفة TikTok، مش سعر بيع الباقة.</p><Button size="sm" disabled={orderStatus !== "confirmed"} onClick={() => { setReviewed(false); setOpen(true); }}>مراجعة وموافقة الشحن من نفس الجلسة</Button></>
+      : <p className="text-xs text-amber-600">تم تسجيل الحساب وقراءة الرصيد من QR واحد. تنفيذ الخصم متوقف حاليًا لحين اعتماد إعدادات الدفع واختبارها.</p>)}
     <Dialog open={open} onOpenChange={setOpen}><DialogContent dir="rtl"><DialogHeader><DialogTitle>موافقة شحن @{session.username}</DialogTitle><DialogDescription>موافقة لعملية واحدة فقط؛ أي نتيجة غير مؤكدة هتوقف إعادة الدفع.</DialogDescription></DialogHeader>
       <label className="space-y-1 text-sm">عدد العملات المطابق للباقة<Input aria-label="عدد عملات الشحن" type="number" min="1" max="1000000" value={coins} onChange={(e) => setCoins(e.target.value)} /></label>
       <label className="space-y-1 text-sm">أقصى تكلفة مسموحة على كارت المتجر<Input aria-label="أقصى تكلفة للشحن" inputMode="decimal" value={max} onChange={(e) => setMax(e.target.value)} /></label>
