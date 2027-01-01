@@ -1151,7 +1151,6 @@ function OrdersTab({ isAdmin }: { isAdmin: boolean }) {
         {rows.length === 0 && <div className="card-surface rounded-2xl p-12 text-center text-muted-foreground">لا توجد طلبات</div>}
         {browserSessionsQ.isError && <p className="text-sm text-destructive">تعذر التحقق من جلسات QR الموحدة؛ لا تستخدم مسار شحن بديل قبل مراجعة المشكلة.</p>}
         {browserSessionsQ.data?.enabled === false && <p className="text-sm text-amber-600">مسار QR الموحد غير متاح حاليًا. تم إخفاء أي تسجيل أو شحن بديل حتى لا ينفصل تسجيل الحساب عن جلسة قراءة الرصيد والشحن.</p>}
-        {tiktokLinksQ.isError && <p className="text-sm text-destructive">تعذر تحميل حسابات TikTok المرتبطة بالطلبات؛ حاول مرة أخرى قبل الشحن.</p>}
       </div>
     </div>
   );
