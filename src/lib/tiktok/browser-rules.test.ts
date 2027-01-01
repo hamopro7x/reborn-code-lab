@@ -13,6 +13,13 @@ it("hides expired QR and makes interrupted payment uncertain instead of retryabl
   expect(view.status).toBe("uncertain"); expect(view.can_restart).toBe(false);
 });
 it("does not expose QR after successful sign-in", () => { expect(browserSessionView({ ...row, status: "authenticated" }, 0).qr_image).toBeNull(); });
+it("keeps an admin-confirmed balance read terminal and restartable without exposing QR", () => {
+  const view = browserSessionView({ ...row, status: "balance_read", qr_image: null, username: "linked_handle", balance: 28 }, Date.parse("2035-01-01"));
+  expect(view.status).toBe("balance_read");
+  expect(view.balance).toBe(28);
+  expect(view.qr_image).toBeNull();
+  expect(view.can_restart).toBe(true);
+});
 it("rejects malformed or out-of-bound approvals", () => {
   const good = { order_id: id, generation: id, username: "customer_1", coins: 30, max_minor: 250, currency: "USD" };
   expect(approvalSchema.safeParse(good).success).toBe(true);

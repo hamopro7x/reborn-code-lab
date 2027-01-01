@@ -164,7 +164,7 @@ export const listTikTokAccounts = createServerFn({ method: "GET" }).middleware([
   const role = await roleOf(context.supabase, context.userId);
   if (role !== "admin" && role !== "employee") throw new Error("هذا القسم للأدمن والموظفين فقط");
   const admin = await db();
-  const { data, error } = await admin.from("tiktok_accounts").select("id,open_id,display_name,avatar_url,profile_url,bio_description,scope,linked_at").order("linked_at", { ascending: false });
+  const { data, error } = await admin.from("tiktok_accounts").select("id,open_id,display_name,avatar_url,profile_url,bio_description,scope,linked_at,coin_balance,coin_balance_username,coin_balance_checked_at").order("linked_at", { ascending: false });
   if (error) throw new Error("تعذر تحميل حسابات TikTok");
   return data ?? [];
 });
