@@ -77,6 +77,16 @@ BEGIN
  RETURN s.id;
 END $$;
 
+
+CREATE FUNCTION public.tiktok_account_balance_cancel(p_account uuid,p_generation uuid,p_user uuid) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
+DECLARE s public.tiktok_browser_sessions;
+BEGIN
+ IF NOT EXISTS (SELECT 1 FROM public.user_roles WHERE user_id=p_user AND role::text='admin') THEN RAISE EXCEPTION 'forbidden'; END IF;
+ SELECT * INTO s FROM public.tiktok_browser_sessions WHERE account_id=p_account FOR UPDATE;
+ IF NOT FOUND OR s.generation IS DISTINCT FROM p_generation OR s.status NOT IN ('queued','starting','qr_ready','authenticated') THEN RAISE EXCEPTION 'stale session'; END IF;
+ UPDATE public.tiktok_browser_sessions SET status='manual',qr_image=NULL WHERE id=s.id;
+END $$;
+
 CREATE FUNCTION public.tiktok_account_balance_confirm(p_account uuid,p_generation uuid,p_user uuid) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
 DECLARE s public.tiktok_browser_sessions;
 BEGIN
@@ -152,6 +162,6 @@ BEGIN
  UPDATE public.tiktok_browser_sessions SET lease_until=now()+interval '45 seconds' WHERE id=s.id RETURNING * INTO s;
  RETURN jsonb_build_object('status',s.status,'coins',s.coins,'max_minor',s.max_minor,'currency',s.currency,'balance',s.balance,'username',s.username,'expires_at',s.expires_at);
 END $$;
-REVOKE ALL ON FUNCTION public.tiktok_browser_start(uuid,integer),public.tiktok_browser_approve(uuid,uuid,uuid,integer,bigint,text,text),public.tiktok_browser_claim(),public.tiktok_browser_report(uuid,uuid,uuid,text,jsonb),public.tiktok_account_balance_start(uuid,uuid,integer),public.tiktok_account_balance_confirm(uuid,uuid,uuid),public.tiktok_browser_touch() FROM PUBLIC,anon,authenticated;
-GRANT EXECUTE ON FUNCTION public.tiktok_browser_start(uuid,integer),public.tiktok_browser_approve(uuid,uuid,uuid,integer,bigint,text,text),public.tiktok_browser_claim(),public.tiktok_browser_report(uuid,uuid,uuid,text,jsonb),public.tiktok_account_balance_start(uuid,uuid,integer),public.tiktok_account_balance_confirm(uuid,uuid,uuid) TO service_role;
+REVOKE ALL ON FUNCTION public.tiktok_browser_start(uuid,integer),public.tiktok_browser_approve(uuid,uuid,uuid,integer,bigint,text,text),public.tiktok_browser_claim(),public.tiktok_browser_report(uuid,uuid,uuid,text,jsonb),public.tiktok_account_balance_start(uuid,uuid,integer),public.tiktok_account_balance_confirm(uuid,uuid,uuid),public.tiktok_account_balance_cancel(uuid,uuid,uuid),public.tiktok_browser_touch() FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.tiktok_browser_start(uuid,integer),public.tiktok_browser_approve(uuid,uuid,uuid,integer,bigint,text,text),public.tiktok_browser_claim(),public.tiktok_browser_report(uuid,uuid,uuid,text,jsonb),public.tiktok_account_balance_start(uuid,uuid,integer),public.tiktok_account_balance_confirm(uuid,uuid,uuid),public.tiktok_account_balance_cancel(uuid,uuid,uuid) TO service_role;
 COMMIT;
