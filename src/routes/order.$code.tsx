@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import { CheckCircle2, Copy, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
 import { useEffect, useState } from "react";
-import { TikTokOrderLogin } from "@/components/site/TikTokOrderLogin";
 import { TikTokBrowserSession } from "@/components/site/TikTokBrowserSession";
 
 export const Route = createFileRoute("/order/$code")({
@@ -138,9 +137,7 @@ function OrderPage() {
             )}
 
             {o.is_tiktok_recharge && (
-              <TikTokBrowserSession orderCode={code}>
-                <TikTokOrderLogin orderCode={code} orderStatus={o.status} />
-              </TikTokBrowserSession>
+              <TikTokBrowserSession orderCode={code} />
             )}
 
             <div className="text-center mt-6">
