@@ -27,7 +27,7 @@ export function TikTokAccountsPanel({ isAdmin }: { isAdmin: boolean }) {
     <div className="space-y-4 text-right" dir="rtl">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-xl font-black">مسار TikTok الموحد</h2>
+          <h2 className="text-xl font-black">حسابات TikTok المرتبطة</h2>
           <p className="mt-1 text-sm text-muted-foreground">ربط هوية حساب TikTok بالطلب عبر Login Kit الرسمي. لا تتاح قراءة رصيد Coins أو تنفيذ الشحن من واجهة تسجيل الدخول.</p>
         </div>
         <Badge variant="outline" className="gap-1"><ShieldCheck className="size-3.5" /> {isAdmin ? "إدارة الطلبات" : "متابعة"}</Badge>
@@ -49,8 +49,8 @@ export function TikTokAccountsPanel({ isAdmin }: { isAdmin: boolean }) {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">الحسابات المرتبطة سابقًا</CardTitle>
-          <CardDescription>سجلات OAuth القديمة فقط؛ لا يلزم إنشاء ربط جديد للشحن من صفحة الطلب.</CardDescription>
+          <CardTitle className="text-base">سجلات حسابات TikTok</CardTitle>
+          <CardDescription>بيانات الحسابات التي وافق أصحابها على ربطها. قد تشمل روابط الطلبات الحالية والسجلات السابقة.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
           {accounts.isLoading ? <div className="flex items-center gap-2 p-3 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" /> جاري تحميل السجلات...</div>
@@ -59,7 +59,7 @@ export function TikTokAccountsPanel({ isAdmin }: { isAdmin: boolean }) {
             <div key={account.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-3">
               <div className="flex items-center gap-3">
                 <Avatar className="size-10"><AvatarImage src={account.avatar_url ?? undefined} /><AvatarFallback>TT</AvatarFallback></Avatar>
-                <div><p className="font-semibold">{account.display_name}</p><p className="text-xs text-muted-foreground">ربط قديم: {new Date(account.linked_at).toLocaleDateString("ar-EG")}</p></div>
+                <div><p className="font-semibold">{account.display_name}</p><p className="text-xs text-muted-foreground">تاريخ الربط: {new Date(account.linked_at).toLocaleDateString("ar-EG")}</p></div>
               </div>
               {isAdmin && <Button size="sm" variant="ghost" disabled={unlink.isPending} onClick={() => { if (window.confirm("فصل سجل الربط القديم؟ لن يؤثر ذلك على طلبات الشحن السابقة.")) unlink.mutate({ id: account.id }); }}><Unlink className="ml-1 size-4" />فصل الربط القديم</Button>}
             </div>
