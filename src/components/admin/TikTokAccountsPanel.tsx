@@ -11,7 +11,7 @@ import { toast } from "sonner";
 import { TikTokQrLink } from "./TikTokQrLink";
 import { TikTokRechargeButton } from "./TikTokRechargeButton";
 import { startTikTokLink, listTikTokAccounts, unlinkTikTokAccount } from "@/lib/tiktok.functions";
-import { startTikTokAccountBalanceCheck, getTikTokAccountBalanceSession, confirmTikTokAccountBalance } from "@/lib/tiktok-balance.functions";
+import { startTikTokAccountBalanceCheck, getTikTokAccountBalanceSession, confirmTikTokAccountBalance, cancelTikTokAccountBalanceCheck } from "@/lib/tiktok-balance.functions";
 import type { BrowserSession } from "@/lib/tiktok/browser-rules";
 
 type Account = {
@@ -80,6 +80,7 @@ function TikTokAccountBalanceCheck({ account, isAdmin, onSaved }: { account: Acc
   const startFn = useServerFn(startTikTokAccountBalanceCheck);
   const getFn = useServerFn(getTikTokAccountBalanceSession);
   const confirmFn = useServerFn(confirmTikTokAccountBalance);
+  const cancelFn = useServerFn(cancelTikTokAccountBalanceCheck);
 
   const sessionQuery = useQuery({
     queryKey: key,
@@ -120,6 +121,20 @@ function TikTokAccountBalanceCheck({ account, isAdmin, onSaved }: { account: Acc
     onError: (error: any) => toast.error(error?.message || "تعذر تأكيد الرصيد"),
   });
 
+  const cancel = useMutation({
+    mutationFn: () => {
+      const s = sessionQuery.data?.session as BrowserSession | null | undefined;
+      if (!s) throw new Error("لا توجد جلسة نشطة");
+      return cancelFn({ data: { account_id: account.id, generation: s.generation } });
+    },
+    onSuccess: async () => {
+      setSameAccount(false);
+      toast.success("تم إلغاء جلسة فحص الرصيد");
+      await qc.invalidateQueries({ queryKey: key });
+    },
+    onError: (error: any) => toast.error(error?.message || "تعذر إلغاء الجلسة"),
+  });
+
   const session = sessionQuery.data?.session as BrowserSession | null | undefined;
   const storedBalance = account.coin_balance === null ? null : Number(account.coin_balance);
   const busy = active && (!session || ["queued", "starting", "qr_ready", "authenticated"].includes(session.status));
@@ -151,6 +166,7 @@ function TikTokAccountBalanceCheck({ account, isAdmin, onSaved }: { account: Acc
         <label className="flex items-start gap-2 text-sm"><Checkbox checked={sameAccount} onCheckedChange={(v) => setSameAccount(v === true)} /><span>تأكدت أن اسم المستخدم الظاهر هو نفس حساب TikTok المرتبط باسم «{account.display_name}».</span></label>
         <Button size="sm" disabled={!sameAccount || confirm.isPending} onClick={() => confirm.mutate()}>{confirm.isPending ? <Loader2 className="ml-2 size-4 animate-spin" /> : <CheckCircle2 className="ml-2 size-4" />}تأكيد وحفظ الرصيد</Button>
       </div>}
+      {session && ["queued", "starting", "qr_ready", "authenticated"].includes(session.status) && <div className="flex justify-start"><Button size="sm" variant="ghost" disabled={cancel.isPending} onClick={() => { if (window.confirm("إلغاء جلسة فحص الرصيد الحالية؟")) cancel.mutate(); }}>{cancel.isPending ? <Loader2 className="ml-2 size-4 animate-spin" /> : null}إلغاء الفحص</Button></div>}
       {session?.status === "balance_read" && <p role="status" className="flex items-center gap-2 text-sm text-emerald-600"><CheckCircle2 className="size-4" /> تم تأكيد الحساب وحفظ الرصيد.</p>}
       {session && ["manual", "expired"].includes(session.status) && <p role="alert" className="text-sm text-muted-foreground">انتهت جلسة الفحص أو احتاج TikTok تدخلاً يدويًا. يمكنك بدء فحص جديد.</p>}
     </div>
