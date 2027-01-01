@@ -28,21 +28,21 @@ export function TikTokAccountsPanel({ isAdmin }: { isAdmin: boolean }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-xl font-black">مسار TikTok الموحد</h2>
-          <p className="mt-1 text-sm text-muted-foreground">تسجيل الحساب، قراءة رصيد العملات، ومراجعة الشحن أصبحت في جلسة QR واحدة مرتبطة بكل طلب.</p>
+          <p className="mt-1 text-sm text-muted-foreground">ربط هوية حساب TikTok بالطلب عبر Login Kit الرسمي. لا تتاح قراءة رصيد Coins أو تنفيذ الشحن من واجهة تسجيل الدخول.</p>
         </div>
         <Badge variant="outline" className="gap-1"><ShieldCheck className="size-3.5" /> {isAdmin ? "إدارة الطلبات" : "متابعة"}</Badge>
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base"><QrCode className="size-5" /> QR واحد لكل طلب TikTok</CardTitle>
-          <CardDescription>العميل لا يحتاج ربط حساب من لوحة الإدارة أو فحص الرصيد بكود مستقل.</CardDescription>
+          <CardTitle className="flex items-center gap-2 text-base"><QrCode className="size-5" /> تسجيل رسمي واحد لكل طلب TikTok</CardTitle>
+          <CardDescription>العميل يربط حسابه من صفحة الطلب فقط؛ لوحة الإدارة تعرض سجل الربط ولا تنشئ جلسة منفصلة.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3 text-sm">
           <p>1. العميل يختار باقة TikTok ويرفع إثبات الدفع.</p>
-          <p>2. من صفحة الطلب يمسح QR واحد ويسجل الدخول إلى TikTok.</p>
-          <p>3. نفس الجلسة تقرأ اسم المستخدم ورصيد العملات وتعرضهما للعميل والإدارة.</p>
-          <p>4. الإدارة تراجع الطلب وتوافق على الشحن، ويُستخدم نفس تسجيل الدخول دون QR جديد.</p>
+          <p>2. من صفحة الطلب يمسح QR الرسمي ويوافق على مشاركة بيانات الحساب الأساسية.</p>
+          <p>3. يظهر اسم الحساب وصورته للعميل والإدارة. رصيد Coins غير متاح عبر Login Kit.</p>
+          <p>4. الإدارة تراجع الطلب. تسجيل الدخول لا ينفذ شحنًا أو خصمًا تلقائيًا.</p>
           <p className="text-xs text-muted-foreground">الربط الرسمي القديم عبر OAuth يظل محفوظًا كسجل سابق، لكنه ليس جزءًا من رحلة الشحن الموحدة ولا يقرأ رصيد العملات.</p>
         </CardContent>
       </Card>
