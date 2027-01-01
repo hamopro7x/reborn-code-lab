@@ -68,3 +68,17 @@ export const confirmTikTokAccountBalance = createServerFn({ method: "POST" })
     if (error) throw new Error("تعذر حفظ الرصيد؛ الجلسة انتهت أو لم يتم تأكيد الحساب");
     return { ok: true };
   });
+
+export const cancelTikTokAccountBalanceCheck = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => confirmSchema.parse(input))
+  .handler(async ({ context, data }) => {
+    const { setResponseHeader } = await import("@tanstack/react-start/server");
+    setResponseHeader("Cache-Control", "private, no-store");
+    await requireAdmin(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const db: any = supabaseAdmin;
+    const { error } = await db.rpc("tiktok_account_balance_cancel", { p_account: data.account_id, p_generation: data.generation, p_user: context.userId });
+    if (error) throw new Error("تعذر إلغاء جلسة الفحص؛ ربما انتهت بالفعل");
+    return { ok: true };
+  });
